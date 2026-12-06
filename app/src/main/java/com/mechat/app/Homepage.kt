@@ -22,6 +22,7 @@ import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.statusBarsPadding
 import androidx.compose.foundation.layout.width
+import androidx.compose.foundation.layout.wrapContentHeight
 import androidx.compose.foundation.pager.HorizontalPager
 import androidx.compose.foundation.pager.rememberPagerState
 import androidx.compose.foundation.rememberScrollState
@@ -309,12 +310,19 @@ private fun TopHeaderBackgroundContainer(
             .build()
     }
 
-    Box(modifier = Modifier.fillMaxWidth()) {
+    Box(
+        modifier = Modifier
+            .fillMaxWidth()
+            .wrapContentHeight()
+    ) {
+        // Original height, no crop
         AsyncImage(
             model = bgRequest,
             contentDescription = null,
-            contentScale = ContentScale.Crop,
-            modifier = Modifier.matchParentSize()
+            contentScale = ContentScale.FillWidth,
+            modifier = Modifier
+                .fillMaxWidth()
+                .wrapContentHeight()
         )
 
         // Bottom 5% smooth fade mix into page background color
@@ -561,7 +569,8 @@ private fun HomeContent(selectedSubTab: Int) {
 
         Row(
             modifier = Modifier.fillMaxWidth(),
-            horizontalArrangement = Arrangement.spacedBy(6.dp)
+            horizontalArrangement = Arrangement.spacedBy(6.dp),
+            verticalAlignment = Alignment.Top
         ) {
             RankingImageCard(
                 title = "Rich",
@@ -590,7 +599,7 @@ private fun HomeContent(selectedSubTab: Int) {
 @Composable
 private fun ImagePromoBanner(onClick: () -> Unit) {
     val context = LocalContext.current
-    val shape = RoundedCornerShape(12.dp)
+    val shape = RoundedCornerShape(6.dp)
     val bannerRequest = remember {
         ImageRequest.Builder(context)
             .data(BANNER_IMAGE_URL)
@@ -601,7 +610,7 @@ private fun ImagePromoBanner(onClick: () -> Unit) {
     Box(
         modifier = Modifier
             .fillMaxWidth()
-            .height(114.dp)
+            .height(84.dp)
             .clip(shape)
             .clickable(onClick = onClick)
     ) {
@@ -616,7 +625,7 @@ private fun ImagePromoBanner(onClick: () -> Unit) {
         Row(
             modifier = Modifier
                 .align(Alignment.BottomCenter)
-                .padding(bottom = 7.dp),
+                .padding(bottom = 6.dp),
             horizontalArrangement = Arrangement.spacedBy(5.dp),
             verticalAlignment = Alignment.CenterVertically
         ) {
@@ -651,7 +660,6 @@ private fun RankingImageCard(
     onClick: () -> Unit
 ) {
     val context = LocalContext.current
-    val cardShape = RoundedCornerShape(12.dp)
     val imageRequest = remember(imageUrl) {
         ImageRequest.Builder(context)
             .data(imageUrl)
@@ -661,15 +669,17 @@ private fun RankingImageCard(
 
     Box(
         modifier = modifier
-            .height(98.dp)
-            .clip(cardShape)
+            .wrapContentHeight()
             .clickable(onClick = onClick)
     ) {
+        // Original height & aspect ratio, no stretching or cropping
         AsyncImage(
             model = imageRequest,
             contentDescription = title,
-            contentScale = ContentScale.FillBounds,
-            modifier = Modifier.fillMaxSize()
+            contentScale = ContentScale.FillWidth,
+            modifier = Modifier
+                .fillMaxWidth()
+                .wrapContentHeight()
         )
 
         Text(
