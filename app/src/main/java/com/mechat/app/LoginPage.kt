@@ -839,35 +839,5 @@ private fun LoginBottomDecoration() {
             radius = 15.dp.toPx(),
             center = flareCenter
         )
-
-        // Soft cream-peach 4-point concave diamond sparkle on the right side
-        val starCenter = Offset(w * 0.915f, waveH * 0.72f)
-        val sr = 12.dp.toPx()
-        val starPath = Path().apply {
-            moveTo(starCenter.x, starCenter.y - sr)
-            quadraticTo(starCenter.x + sr * 0.18f, starCenter.y - sr * 0.18f, starCenter.x + sr, starCenter.y)
-            quadraticTo(starCenter.x + sr * 0.18f, starCenter.y + sr * 0.18f, starCenter.x, starCenter.y + sr)
-            quadraticTo(starCenter.x - sr * 0.18f, starCenter.y + sr * 0.18f, starCenter.x - sr, starCenter.y)
-            quadraticTo(starCenter.x - sr * 0.18f, starCenter.y - sr * 0.18f, starCenter.x, starCenter.y - sr)
-            close()
-        }
-
-        drawCircle(
-            brush = Brush.radialGradient(
-                colors = listOf(
-                    Color(0xFFFFE8C2).copy(alpha = 0.42f),
-                    Color.Transparent
-                ),
-                center = starCenter,
-                radius = sr * 1.45f
-            ),
-            radius = sr * 1.45f,
-            center = starCenter
-        )
-
-        drawPath(
-            path = starPath,
-            color = Color(0xFFFFDFB8)
-        )
     }
 }
