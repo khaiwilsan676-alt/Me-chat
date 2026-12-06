@@ -6,6 +6,8 @@ on:
     branches: [main]
     paths:
       - 'app/**'
+      - 'public/1796543906574.png'
+      - 'public/file_0000000079e08211b3bffee63daef70a.png'
       - '*.gradle.kts'
       - 'gradle.properties'
       - '.github/workflows/android-apk.yml'
@@ -30,6 +32,13 @@ jobs:
         uses: gradle/actions/setup-gradle@v4
         with:
           gradle-version: '8.13'
+
+      - name: Package offline splash and login images
+        run: |
+          set -euo pipefail
+          mkdir -p app/src/main/res/drawable-nodpi
+          cp public/file_0000000079e08211b3bffee63daef70a.png app/src/main/res/drawable-nodpi/mechat_splash.png
+          cp public/1796543906574.png app/src/main/res/drawable-nodpi/mechat_login_background.png
 
       - name: Prepare stable release signing key
         id: signing
