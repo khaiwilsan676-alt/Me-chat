@@ -116,18 +116,6 @@ fun Homepage() {
 
     Scaffold(
         containerColor = PageBackgroundColor,
-        topBar = {
-            if (pagerState.currentPage == 0) {
-                HomeTopHeader(
-                    selectedSubTab = selectedHomeSubTab,
-                    onSubTabSelect = { selectedHomeSubTab = it },
-                    onSearchClick = { /* TODO: Open search */ },
-                    onCreateRoomClick = { /* TODO: Open create/my room */ }
-                )
-            } else {
-                SimpleTopHeader(title = tabs[pagerState.currentPage].label)
-            }
-        },
         bottomBar = {
             CustomBottomNavBar(
                 selectedIndex = pagerState.currentPage,
@@ -137,17 +125,83 @@ fun Homepage() {
             )
         }
     ) { innerPadding ->
-        HorizontalPager(
-            state = pagerState,
-            modifier = Modifier.padding(innerPadding)
-        ) { page ->
-            when (page) {
-                0 -> HomeContent(selectedSubTab = selectedHomeSubTab)
-                1 -> DiscoverPage()
-                2 -> MessagePage()
-                3 -> MePage()
+        Box(
+            modifier = Modifier
+                .fillMaxSize()
+                .padding(bottom = innerPadding.calculateBottomPadding())
+        ) {
+            // Top background image at back (original height, no crop, bottom 5% fade)
+            TopBackgroundImageLayer(
+                modifier = Modifier.align(Alignment.TopCenter)
+            )
+
+            // Header + Page content overlapping directly on top of the top background image
+            Column(modifier = Modifier.fillMaxSize()) {
+                if (pagerState.currentPage == 0) {
+                    HomeTopHeader(
+                        selectedSubTab = selectedHomeSubTab,
+                        onSubTabSelect = { selectedHomeSubTab = it },
+                        onSearchClick = { /* TODO: Open search */ },
+                        onCreateRoomClick = { /* TODO: Open create/my room */ }
+                    )
+                } else {
+                    SimpleTopHeader(title = tabs[pagerState.currentPage].label)
+                }
+
+                HorizontalPager(
+                    state = pagerState,
+                    modifier = Modifier
+                        .fillMaxWidth()
+                        .weight(1f)
+                ) { page ->
+                    when (page) {
+                        0 -> HomeContent(selectedSubTab = selectedHomeSubTab)
+                        1 -> DiscoverPage()
+                        2 -> MessagePage()
+                        3 -> MePage()
+                    }
+                }
             }
         }
+    }
+}
+
+@Composable
+private fun TopBackgroundImageLayer(modifier: Modifier = Modifier) {
+    val context = LocalContext.current
+    val bgRequest = remember {
+        ImageRequest.Builder(context)
+            .data(TOP_BG_IMAGE_URL)
+            .crossfade(false)
+            .build()
+    }
+
+    Box(
+        modifier = modifier
+            .fillMaxWidth()
+            .wrapContentHeight()
+    ) {
+        // Original height, no crop
+        AsyncImage(
+            model = bgRequest,
+            contentDescription = null,
+            contentScale = ContentScale.FillWidth,
+            modifier = Modifier
+                .fillMaxWidth()
+                .wrapContentHeight()
+        )
+
+        // Bottom 5% smooth fade mix into page background color
+        Box(
+            modifier = Modifier
+                .matchParentSize()
+                .background(
+                    Brush.verticalGradient(
+                        0.95f to Color.Transparent,
+                        1.0f to PageBackgroundColor
+                    )
+                )
+        )
     }
 }
 
@@ -299,118 +353,67 @@ private fun BottomImageNavItem(
 }
 
 @Composable
-private fun TopHeaderBackgroundContainer(
-    content: @Composable () -> Unit
-) {
-    val context = LocalContext.current
-    val bgRequest = remember {
-        ImageRequest.Builder(context)
-            .data(TOP_BG_IMAGE_URL)
-            .crossfade(false)
-            .build()
-    }
-
-    Box(
-        modifier = Modifier
-            .fillMaxWidth()
-            .wrapContentHeight()
-    ) {
-        // Original height, no crop
-        AsyncImage(
-            model = bgRequest,
-            contentDescription = null,
-            contentScale = ContentScale.FillWidth,
-            modifier = Modifier
-                .fillMaxWidth()
-                .wrapContentHeight()
-        )
-
-        // Bottom 5% smooth fade mix into page background color
-        Box(
-            modifier = Modifier
-                .matchParentSize()
-                .background(
-                    Brush.verticalGradient(
-                        0.95f to Color.Transparent,
-                        1.0f to PageBackgroundColor
-                    )
-                )
-        )
-
-        Column(
-            modifier = Modifier
-                .fillMaxWidth()
-                .statusBarsPadding()
-        ) {
-            content()
-        }
-    }
-}
-
-@Composable
 private fun HomeTopHeader(
     selectedSubTab: Int,
     onSubTabSelect: (Int) -> Unit,
     onSearchClick: () -> Unit,
     onCreateRoomClick: () -> Unit
 ) {
-    TopHeaderBackgroundContainer {
+    Row(
+        modifier = Modifier
+            .fillMaxWidth()
+            .statusBarsPadding()
+            .height(54.dp)
+            .padding(horizontal = 14.dp),
+        verticalAlignment = Alignment.CenterVertically,
+        horizontalArrangement = Arrangement.SpaceBetween
+    ) {
         Row(
-            modifier = Modifier
-                .fillMaxWidth()
-                .height(54.dp)
-                .padding(horizontal = 14.dp),
             verticalAlignment = Alignment.CenterVertically,
-            horizontalArrangement = Arrangement.SpaceBetween
+            horizontalArrangement = Arrangement.spacedBy(16.dp)
         ) {
-            Row(
-                verticalAlignment = Alignment.CenterVertically,
-                horizontalArrangement = Arrangement.spacedBy(16.dp)
-            ) {
-                Text(
-                    text = "Chatroom",
-                    fontSize = if (selectedSubTab == 0) 21.sp else 17.sp,
-                    fontWeight = if (selectedSubTab == 0) FontWeight.ExtraBold else FontWeight.Medium,
-                    color = if (selectedSubTab == 0) Color(0xFF181613) else Color(0xFF837D73),
-                    modifier = Modifier.clickable { onSubTabSelect(0) }
-                )
-                Text(
-                    text = "Mine",
-                    fontSize = if (selectedSubTab == 1) 21.sp else 17.sp,
-                    fontWeight = if (selectedSubTab == 1) FontWeight.ExtraBold else FontWeight.Medium,
-                    color = if (selectedSubTab == 1) Color(0xFF181613) else Color(0xFF837D73),
-                    modifier = Modifier.clickable { onSubTabSelect(1) }
-                )
-            }
+            Text(
+                text = "Chatroom",
+                fontSize = if (selectedSubTab == 0) 21.sp else 17.sp,
+                fontWeight = if (selectedSubTab == 0) FontWeight.ExtraBold else FontWeight.Medium,
+                color = if (selectedSubTab == 0) Color(0xFF181613) else Color(0xFF837D73),
+                modifier = Modifier.clickable { onSubTabSelect(0) }
+            )
+            Text(
+                text = "Mine",
+                fontSize = if (selectedSubTab == 1) 21.sp else 17.sp,
+                fontWeight = if (selectedSubTab == 1) FontWeight.ExtraBold else FontWeight.Medium,
+                color = if (selectedSubTab == 1) Color(0xFF181613) else Color(0xFF837D73),
+                modifier = Modifier.clickable { onSubTabSelect(1) }
+            )
+        }
 
-            Row(
-                verticalAlignment = Alignment.CenterVertically,
-                horizontalArrangement = Arrangement.spacedBy(10.dp)
-            ) {
-                GoldenSearchIconButton(onClick = onSearchClick)
-                GoldenHousePlusIconButton(onClick = onCreateRoomClick)
-            }
+        Row(
+            verticalAlignment = Alignment.CenterVertically,
+            horizontalArrangement = Arrangement.spacedBy(10.dp)
+        ) {
+            GoldenSearchIconButton(onClick = onSearchClick)
+            GoldenHousePlusIconButton(onClick = onCreateRoomClick)
         }
     }
 }
 
 @Composable
 private fun SimpleTopHeader(title: String) {
-    TopHeaderBackgroundContainer {
-        Box(
-            modifier = Modifier
-                .fillMaxWidth()
-                .height(54.dp)
-                .padding(horizontal = 16.dp),
-            contentAlignment = Alignment.CenterStart
-        ) {
-            Text(
-                text = title,
-                fontSize = 20.sp,
-                fontWeight = FontWeight.Bold,
-                color = Color(0xFF2B2620)
-            )
-        }
+    Box(
+        modifier = Modifier
+            .fillMaxWidth()
+            .statusBarsPadding()
+            .height(54.dp)
+            .padding(horizontal = 16.dp),
+        contentAlignment = Alignment.CenterStart
+    ) {
+        Text(
+            text = title,
+            fontSize = 20.sp,
+            fontWeight = FontWeight.Bold,
+            color = Color(0xFF2B2620)
+        )
     }
 }
 
@@ -562,7 +565,7 @@ private fun HomeContent(selectedSubTab: Int) {
         modifier = Modifier
             .fillMaxSize()
             .verticalScroll(rememberScrollState())
-            .padding(horizontal = 12.dp, vertical = 8.dp),
+            .padding(horizontal = 12.dp, vertical = 4.dp),
         verticalArrangement = Arrangement.spacedBy(6.dp)
     ) {
         ImagePromoBanner(onClick = { /* TODO: Banner action */ })
@@ -610,7 +613,7 @@ private fun ImagePromoBanner(onClick: () -> Unit) {
     Box(
         modifier = Modifier
             .fillMaxWidth()
-            .height(84.dp)
+            .height(96.dp)
             .clip(shape)
             .clickable(onClick = onClick)
     ) {
