@@ -1,7 +1,5 @@
 package com.mechat.app
 
-import android.content.Intent
-import android.net.Uri
 import androidx.compose.foundation.Canvas
 import androidx.compose.foundation.background
 import androidx.compose.foundation.border
@@ -19,7 +17,6 @@ import androidx.compose.material.icons.filled.ArrowBack
 import androidx.compose.material.icons.filled.PersonOutline
 import androidx.compose.material3.*
 import androidx.compose.runtime.*
-import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.res.painterResource
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
@@ -37,8 +34,7 @@ import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 
 @Composable
-fun LoginPage() {
-    val context = LocalContext.current
+fun LoginPage(onGoogleClick: () -> Unit) {
     var page by remember { mutableStateOf("welcome") }
     var accountTab by remember { mutableStateOf("uid") }
     var userId by remember { mutableStateOf("") }
@@ -74,11 +70,7 @@ fun LoginPage() {
                 if (page == "welcome") {
                     Spacer(Modifier.height(8.dp))
                     OutlinedButton(
-                        onClick = {
-                            context.startActivity(
-                                Intent(Intent.ACTION_VIEW, Uri.parse("https://accounts.google.com/signin"))
-                            )
-                        },
+                        onClick = onGoogleClick,
                         modifier = Modifier.fillMaxWidth().height(54.dp),
                         shape = RoundedCornerShape(50),
                         border = androidx.compose.foundation.BorderStroke(1.2.dp, Color.Black),
