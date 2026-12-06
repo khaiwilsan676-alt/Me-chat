@@ -1,5 +1,7 @@
 package com.mechat.app
 
+import android.content.Intent
+import android.net.Uri
 import androidx.compose.foundation.Canvas
 import androidx.compose.foundation.background
 import androidx.compose.foundation.border
@@ -17,6 +19,8 @@ import androidx.compose.material.icons.filled.ArrowBack
 import androidx.compose.material.icons.filled.PersonOutline
 import androidx.compose.material3.*
 import androidx.compose.runtime.*
+import androidx.compose.ui.platform.LocalContext
+import androidx.compose.ui.res.painterResource
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
@@ -31,13 +35,10 @@ import androidx.compose.ui.text.input.VisualTransformation
 import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
-import coil.compose.AsyncImage
-
-private const val MECHAT_LOGIN_BACKGROUND =
-    "https://raw.githubusercontent.com/khaiwilsan676-alt/Me-chat/main/public/1796543906574.png"
 
 @Composable
 fun LoginPage() {
+    val context = LocalContext.current
     var page by remember { mutableStateOf("welcome") }
     var accountTab by remember { mutableStateOf("uid") }
     var userId by remember { mutableStateOf("") }
@@ -46,8 +47,8 @@ fun LoginPage() {
     var showPassword by remember { mutableStateOf(false) }
 
     Box(Modifier.fillMaxSize().background(Color.White)) {
-        AsyncImage(
-            model = MECHAT_LOGIN_BACKGROUND,
+        androidx.compose.foundation.Image(
+            painter = painterResource(id = R.drawable.mechat_login_background),
             contentDescription = "MeChat login background",
             contentScale = ContentScale.Crop,
             alignment = Alignment.TopCenter,
@@ -73,7 +74,11 @@ fun LoginPage() {
                 if (page == "welcome") {
                     Spacer(Modifier.height(8.dp))
                     OutlinedButton(
-                        onClick = { },
+                        onClick = {
+                            context.startActivity(
+                                Intent(Intent.ACTION_VIEW, Uri.parse("https://accounts.google.com/signin"))
+                            )
+                        },
                         modifier = Modifier.fillMaxWidth().height(54.dp),
                         shape = RoundedCornerShape(50),
                         border = androidx.compose.foundation.BorderStroke(1.2.dp, Color.Black),
