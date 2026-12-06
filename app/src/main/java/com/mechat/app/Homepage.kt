@@ -18,19 +18,16 @@ import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.navigationBarsPadding
-import androidx.compose.foundation.layout.offset
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.statusBarsPadding
+import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.pager.HorizontalPager
 import androidx.compose.foundation.pager.rememberPagerState
 import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.foundation.verticalScroll
-import androidx.compose.material.icons.Icons
-import androidx.compose.material.icons.filled.Person
-import androidx.compose.material3.Icon
 import androidx.compose.material3.Scaffold
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
@@ -53,11 +50,13 @@ import androidx.compose.ui.graphics.ColorFilter
 import androidx.compose.ui.graphics.ColorMatrix
 import androidx.compose.ui.graphics.CompositingStrategy
 import androidx.compose.ui.graphics.Path
+import androidx.compose.ui.graphics.Shadow
 import androidx.compose.ui.graphics.StrokeCap
 import androidx.compose.ui.graphics.drawscope.Stroke
 import androidx.compose.ui.graphics.graphicsLayer
 import androidx.compose.ui.layout.ContentScale
 import androidx.compose.ui.platform.LocalContext
+import androidx.compose.ui.text.TextStyle
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.unit.Dp
 import androidx.compose.ui.unit.dp
@@ -67,6 +66,19 @@ import coil.request.ImageRequest
 import kotlinx.coroutines.launch
 
 private const val BASE_ICON_URL = "https://raw.githubusercontent.com/khaiwilsan676-alt/Me-chat/main/"
+
+private const val TOP_BG_IMAGE_URL =
+    "${BASE_ICON_URL}public/file_000000006c9c8211a0e9c5de09468690.png"
+private const val BANNER_IMAGE_URL =
+    "${BASE_ICON_URL}public/file_000000003f988211b4d722b81c32d3da.png"
+private const val RICH_CARD_IMAGE_URL =
+    "${BASE_ICON_URL}public/IMG_20261206_125806.png"
+private const val CHARM_CARD_IMAGE_URL =
+    "${BASE_ICON_URL}public/IMG_20261206_125746.png"
+private const val ROOM_CARD_IMAGE_URL =
+    "${BASE_ICON_URL}public/IMG_20261206_125709.png"
+
+private val PageBackgroundColor = Color(0xFFF6F6F8)
 
 private data class MainTab(
     val label: String,
@@ -85,16 +97,6 @@ private val ColorlessFilter = ColorFilter.colorMatrix(
     ColorMatrix().apply { setToSaturation(0f) }
 )
 
-// Top bar: Champagne-gold + grey mix
-private val TopBarBrush = Brush.verticalGradient(
-    colors = listOf(
-        Color(0xFFE5D7B8),
-        Color(0xFFE3DED2),
-        Color(0xFFECE7DB)
-    )
-)
-private val TopBarBorderColor = Color(0xFFCBB178)
-
 // Bottom bar: Warm cream-gold gradient
 private val BottomBarBrush = Brush.verticalGradient(
     colors = listOf(
@@ -102,7 +104,6 @@ private val BottomBarBrush = Brush.verticalGradient(
         Color(0xFFF3E2BC)
     )
 )
-private val BottomBarBorderColor = Color(0xFFECE1C8)
 private val BottomSelectedColor = Color(0xFF9C691C)
 private val BottomUnselectedColor = Color(0xFFA8997E)
 
@@ -113,7 +114,7 @@ fun Homepage() {
     var selectedHomeSubTab by remember { mutableIntStateOf(0) } // 0 = Chatroom, 1 = Mine
 
     Scaffold(
-        containerColor = Color(0xFFF6F6F8),
+        containerColor = PageBackgroundColor,
         topBar = {
             if (pagerState.currentPage == 0) {
                 HomeTopHeader(
@@ -160,17 +161,10 @@ private fun CustomBottomNavBar(
             .background(BottomBarBrush)
             .navigationBarsPadding()
     ) {
-        Box(
-            modifier = Modifier
-                .fillMaxWidth()
-                .height(1.dp)
-                .background(BottomBarBorderColor)
-        )
-
         Row(
             modifier = Modifier
                 .fillMaxWidth()
-                .height(64.dp)
+                .height(72.dp)
                 .padding(horizontal = 8.dp),
             horizontalArrangement = Arrangement.SpaceEvenly,
             verticalAlignment = Alignment.CenterVertically
@@ -252,7 +246,7 @@ private fun BottomImageNavItem(
         verticalArrangement = Arrangement.Center
     ) {
         Box(
-            modifier = Modifier.size(34.dp),
+            modifier = Modifier.size(40.dp),
             contentAlignment = Alignment.Center
         ) {
             AsyncImage(
@@ -262,7 +256,7 @@ private fun BottomImageNavItem(
                 colorFilter = if (selected) null else ColorlessFilter,
                 alpha = if (selected) 1f else 0.72f,
                 modifier = Modifier
-                    .size(28.dp)
+                    .size(33.dp)
                     .graphicsLayer {
                         scaleX = scale.value
                         scaleY = scale.value
@@ -304,18 +298,55 @@ private fun BottomImageNavItem(
 }
 
 @Composable
+private fun TopHeaderBackgroundContainer(
+    content: @Composable () -> Unit
+) {
+    val context = LocalContext.current
+    val bgRequest = remember {
+        ImageRequest.Builder(context)
+            .data(TOP_BG_IMAGE_URL)
+            .crossfade(false)
+            .build()
+    }
+
+    Box(modifier = Modifier.fillMaxWidth()) {
+        AsyncImage(
+            model = bgRequest,
+            contentDescription = null,
+            contentScale = ContentScale.Crop,
+            modifier = Modifier.matchParentSize()
+        )
+
+        // Bottom 5% smooth fade mix into page background color
+        Box(
+            modifier = Modifier
+                .matchParentSize()
+                .background(
+                    Brush.verticalGradient(
+                        0.95f to Color.Transparent,
+                        1.0f to PageBackgroundColor
+                    )
+                )
+        )
+
+        Column(
+            modifier = Modifier
+                .fillMaxWidth()
+                .statusBarsPadding()
+        ) {
+            content()
+        }
+    }
+}
+
+@Composable
 private fun HomeTopHeader(
     selectedSubTab: Int,
     onSubTabSelect: (Int) -> Unit,
     onSearchClick: () -> Unit,
     onCreateRoomClick: () -> Unit
 ) {
-    Column(
-        modifier = Modifier
-            .fillMaxWidth()
-            .background(TopBarBrush)
-            .statusBarsPadding()
-    ) {
+    TopHeaderBackgroundContainer {
         Row(
             modifier = Modifier
                 .fillMaxWidth()
@@ -352,24 +383,12 @@ private fun HomeTopHeader(
                 GoldenHousePlusIconButton(onClick = onCreateRoomClick)
             }
         }
-
-        Box(
-            modifier = Modifier
-                .fillMaxWidth()
-                .height(1.5.dp)
-                .background(TopBarBorderColor)
-        )
     }
 }
 
 @Composable
 private fun SimpleTopHeader(title: String) {
-    Column(
-        modifier = Modifier
-            .fillMaxWidth()
-            .background(TopBarBrush)
-            .statusBarsPadding()
-    ) {
+    TopHeaderBackgroundContainer {
         Box(
             modifier = Modifier
                 .fillMaxWidth()
@@ -384,12 +403,6 @@ private fun SimpleTopHeader(title: String) {
                 color = Color(0xFF2B2620)
             )
         }
-        Box(
-            modifier = Modifier
-                .fillMaxWidth()
-                .height(1.5.dp)
-                .background(TopBarBorderColor)
-        )
     }
 }
 
@@ -541,39 +554,32 @@ private fun HomeContent(selectedSubTab: Int) {
         modifier = Modifier
             .fillMaxSize()
             .verticalScroll(rememberScrollState())
-            .padding(horizontal = 12.dp, vertical = 10.dp),
-        verticalArrangement = Arrangement.spacedBy(12.dp)
+            .padding(horizontal = 12.dp, vertical = 8.dp),
+        verticalArrangement = Arrangement.spacedBy(6.dp)
     ) {
-        BluePromoBanner(onClick = { /* TODO: Banner action */ })
+        ImagePromoBanner(onClick = { /* TODO: Banner action */ })
 
         Row(
             modifier = Modifier.fillMaxWidth(),
-            horizontalArrangement = Arrangement.spacedBy(10.dp)
+            horizontalArrangement = Arrangement.spacedBy(6.dp)
         ) {
-            RankingShowcaseCard(
+            RankingImageCard(
                 title = "Rich",
-                titleColor = Color(0xFFFFF1BD),
-                gradientColors = listOf(
-                    Color(0xFFB58628),
-                    Color(0xFF724B12),
-                    Color(0xFF3E2405)
-                ),
-                borderColor = Color(0xFFE7C268),
-                spotlightColor = Color(0x55FFD86B),
+                imageUrl = RICH_CARD_IMAGE_URL,
                 modifier = Modifier.weight(1f),
                 onClick = { /* TODO: Open Rich leaderboard */ }
             )
 
-            RankingShowcaseCard(
+            RankingImageCard(
+                title = "Charm",
+                imageUrl = CHARM_CARD_IMAGE_URL,
+                modifier = Modifier.weight(1f),
+                onClick = { /* TODO: Open Charm leaderboard */ }
+            )
+
+            RankingImageCard(
                 title = "Room",
-                titleColor = Color(0xFFE9FFE6),
-                gradientColors = listOf(
-                    Color(0xFF32A83B),
-                    Color(0xFF186B24),
-                    Color(0xFF0A3812)
-                ),
-                borderColor = Color(0xFF7BE079),
-                spotlightColor = Color(0x448BFF7E),
+                imageUrl = ROOM_CARD_IMAGE_URL,
                 modifier = Modifier.weight(1f),
                 onClick = { /* TODO: Open Room leaderboard */ }
             )
@@ -582,324 +588,105 @@ private fun HomeContent(selectedSubTab: Int) {
 }
 
 @Composable
-private fun BluePromoBanner(onClick: () -> Unit) {
-    val shape = RoundedCornerShape(16.dp)
+private fun ImagePromoBanner(onClick: () -> Unit) {
+    val context = LocalContext.current
+    val shape = RoundedCornerShape(12.dp)
+    val bannerRequest = remember {
+        ImageRequest.Builder(context)
+            .data(BANNER_IMAGE_URL)
+            .crossfade(false)
+            .build()
+    }
+
     Box(
         modifier = Modifier
             .fillMaxWidth()
             .height(114.dp)
-            .shadow(6.dp, shape)
             .clip(shape)
-            .background(
-                Brush.horizontalGradient(
-                    colors = listOf(
-                        Color(0xFF071B5E),
-                        Color(0xFF0E44BA),
-                        Color(0xFF1675EB),
-                        Color(0xFF09246E)
-                    )
-                )
-            )
-            .border(
-                width = 1.4.dp,
-                brush = Brush.horizontalGradient(
-                    colors = listOf(
-                        Color(0xFF56C8FF),
-                        Color(0xFFB3E5FC),
-                        Color(0xFF3898FF)
-                    )
-                ),
-                shape = shape
-            )
             .clickable(onClick = onClick)
     ) {
-        Canvas(modifier = Modifier.fillMaxSize()) {
-            val w = size.width
-            val h = size.height
+        AsyncImage(
+            model = bannerRequest,
+            contentDescription = "Promo Banner",
+            contentScale = ContentScale.FillBounds,
+            modifier = Modifier.fillMaxSize()
+        )
 
-            drawCircle(
-                brush = Brush.radialGradient(
-                    colors = listOf(Color(0x6640C4FF), Color.Transparent),
-                    center = Offset(w * 0.82f, h * 0.50f),
-                    radius = h * 0.95f
-                ),
-                radius = h * 0.95f,
-                center = Offset(w * 0.82f, h * 0.50f)
-            )
-
-            drawCircle(
-                brush = Brush.radialGradient(
-                    colors = listOf(Color(0x442979FF), Color.Transparent),
-                    center = Offset(w * 0.18f, h * 0.25f),
-                    radius = h * 0.80f
-                ),
-                radius = h * 0.80f,
-                center = Offset(w * 0.18f, h * 0.25f)
-            )
-
-            val shinePath = Path().apply {
-                moveTo(w * 0.52f, 0f)
-                lineTo(w * 0.66f, 0f)
-                lineTo(w * 0.48f, h)
-                lineTo(w * 0.34f, h)
-                close()
-            }
-            drawPath(path = shinePath, color = Color(0x1AFFFFFF))
-
-            val dots = listOf(
-                Offset(w * 0.12f, h * 0.22f) to 3.2f,
-                Offset(w * 0.64f, h * 0.20f) to 3.6f,
-                Offset(w * 0.72f, h * 0.78f) to 2.8f,
-                Offset(w * 0.92f, h * 0.26f) to 3.5f,
-                Offset(w * 0.55f, h * 0.82f) to 2.5f
-            )
-            dots.forEach { (pt, r) ->
-                drawCircle(color = Color(0xCCFFFFFF), radius = r, center = pt)
-            }
-        }
-
+        // Bottom white active dot indicator
         Row(
             modifier = Modifier
-                .fillMaxSize()
-                .padding(horizontal = 16.dp, vertical = 12.dp),
-            verticalAlignment = Alignment.CenterVertically,
-            horizontalArrangement = Arrangement.SpaceBetween
+                .align(Alignment.BottomCenter)
+                .padding(bottom = 7.dp),
+            horizontalArrangement = Arrangement.spacedBy(5.dp),
+            verticalAlignment = Alignment.CenterVertically
         ) {
-            Column(
-                verticalArrangement = Arrangement.spacedBy(5.dp),
-                modifier = Modifier.weight(1f)
-            ) {
-                Box(
-                    modifier = Modifier
-                        .clip(RoundedCornerShape(50))
-                        .background(Color(0x3800E5FF))
-                        .border(0.8.dp, Color(0x9980D8FF), RoundedCornerShape(50))
-                        .padding(horizontal = 9.dp, vertical = 2.dp)
-                ) {
-                    Text(
-                        text = "LIVE CARNIVAL",
-                        fontSize = 10.sp,
-                        fontWeight = FontWeight.Bold,
-                        color = Color(0xFFB3EEFF),
-                        letterSpacing = 0.8.sp
-                    )
-                }
-
-                Text(
-                    text = "ROYAL BLUE PARTY",
-                    fontSize = 20.sp,
-                    fontWeight = FontWeight.ExtraBold,
-                    color = Color.White,
-                    letterSpacing = 0.4.sp
-                )
-
-                Box(
-                    modifier = Modifier
-                        .clip(RoundedCornerShape(50))
-                        .background(
-                            Brush.horizontalGradient(
-                                colors = listOf(
-                                    Color(0xFF00B0FF),
-                                    Color(0xFF2962FF)
-                                )
-                            )
-                        )
-                        .padding(horizontal = 10.dp, vertical = 3.dp)
-                ) {
-                    Text(
-                        text = "Join Voice Rooms • Win VIP Rewards",
-                        fontSize = 11.sp,
-                        fontWeight = FontWeight.SemiBold,
-                        color = Color(0xFFFFF8DC)
-                    )
-                }
-            }
-
             Box(
                 modifier = Modifier
-                    .size(64.dp)
+                    .width(14.dp)
+                    .height(5.dp)
+                    .clip(RoundedCornerShape(50))
+                    .background(Color.White)
+            )
+            Box(
+                modifier = Modifier
+                    .size(5.dp)
                     .clip(CircleShape)
-                    .background(
-                        Brush.radialGradient(
-                            colors = listOf(
-                                Color(0xFF40C4FF),
-                                Color(0xFF1565C0),
-                                Color(0xFF0A226B)
-                            )
-                        )
-                    )
-                    .border(2.dp, Color(0xFFFFD54F), CircleShape),
-                contentAlignment = Alignment.Center
-            ) {
-                Text(
-                    text = "VIP",
-                    fontSize = 18.sp,
-                    fontWeight = FontWeight.ExtraBold,
-                    color = Color(0xFFFFF1A8)
-                )
-            }
+                    .background(Color.White.copy(alpha = 0.45f))
+            )
+            Box(
+                modifier = Modifier
+                    .size(5.dp)
+                    .clip(CircleShape)
+                    .background(Color.White.copy(alpha = 0.45f))
+            )
         }
     }
 }
 
 @Composable
-private fun RankingShowcaseCard(
+private fun RankingImageCard(
     title: String,
-    titleColor: Color,
-    gradientColors: List<Color>,
-    borderColor: Color,
-    spotlightColor: Color,
+    imageUrl: String,
     modifier: Modifier = Modifier,
     onClick: () -> Unit
 ) {
-    val cardShape = RoundedCornerShape(
-        topStart = 20.dp,
-        topEnd = 20.dp,
-        bottomStart = 14.dp,
-        bottomEnd = 14.dp
-    )
+    val context = LocalContext.current
+    val cardShape = RoundedCornerShape(12.dp)
+    val imageRequest = remember(imageUrl) {
+        ImageRequest.Builder(context)
+            .data(imageUrl)
+            .crossfade(false)
+            .build()
+    }
 
     Box(
         modifier = modifier
-            .height(116.dp)
-            .shadow(4.dp, cardShape)
+            .height(98.dp)
             .clip(cardShape)
-            .background(Brush.verticalGradient(gradientColors))
-            .border(1.2.dp, borderColor.copy(alpha = 0.75f), cardShape)
             .clickable(onClick = onClick)
     ) {
-        Canvas(modifier = Modifier.fillMaxSize()) {
-            drawCircle(
-                brush = Brush.radialGradient(
-                    colors = listOf(spotlightColor, Color.Transparent),
-                    center = Offset(size.width * 0.5f, size.height * 0.25f),
-                    radius = size.width * 0.65f
-                ),
-                radius = size.width * 0.65f,
-                center = Offset(size.width * 0.5f, size.height * 0.25f)
-            )
-        }
+        AsyncImage(
+            model = imageRequest,
+            contentDescription = title,
+            contentScale = ContentScale.FillBounds,
+            modifier = Modifier.fillMaxSize()
+        )
 
-        Column(
+        Text(
+            text = title,
+            fontSize = 13.sp,
+            fontWeight = FontWeight.ExtraBold,
+            color = Color.White,
+            style = TextStyle(
+                shadow = Shadow(
+                    color = Color.Black.copy(alpha = 0.55f),
+                    offset = Offset(0f, 1.5f),
+                    blurRadius = 4f
+                )
+            ),
             modifier = Modifier
-                .fillMaxSize()
-                .padding(horizontal = 8.dp, vertical = 8.dp),
-            horizontalAlignment = Alignment.CenterHorizontally,
-            verticalArrangement = Arrangement.SpaceBetween
-        ) {
-            Text(
-                text = title,
-                fontSize = 15.sp,
-                fontWeight = FontWeight.ExtraBold,
-                color = titleColor,
-                letterSpacing = 0.4.sp
-            )
-
-            Row(
-                modifier = Modifier
-                    .fillMaxWidth()
-                    .padding(bottom = 2.dp),
-                horizontalArrangement = Arrangement.SpaceEvenly,
-                verticalAlignment = Alignment.Bottom
-            ) {
-                PodiumAvatarSlot(
-                    rank = 2,
-                    avatarSize = 38.dp,
-                    ringColors = listOf(Color(0xFFE3F2FD), Color(0xFF64B5F6), Color(0xFF1E88E5)),
-                    badgeBg = Color(0xFF2979FF),
-                    showCrown = false
-                )
-                PodiumAvatarSlot(
-                    rank = 1,
-                    avatarSize = 48.dp,
-                    ringColors = listOf(Color(0xFFFFF59D), Color(0xFFFFCA28), Color(0xFFC67C00)),
-                    badgeBg = Color(0xFFFFA000),
-                    showCrown = true,
-                    modifier = Modifier.offset(y = (-4).dp)
-                )
-                PodiumAvatarSlot(
-                    rank = 3,
-                    avatarSize = 38.dp,
-                    ringColors = listOf(Color(0xFFFFE0B2), Color(0xFFD8844A), Color(0xFF8D4E24)),
-                    badgeBg = Color(0xFFBF662B),
-                    showCrown = false
-                )
-            }
-        }
-    }
-}
-
-@Composable
-private fun PodiumAvatarSlot(
-    rank: Int,
-    avatarSize: Dp,
-    ringColors: List<Color>,
-    badgeBg: Color,
-    showCrown: Boolean,
-    modifier: Modifier = Modifier
-) {
-    Column(
-        modifier = modifier,
-        horizontalAlignment = Alignment.CenterHorizontally
-    ) {
-        if (showCrown) {
-            Canvas(modifier = Modifier.size(width = 20.dp, height = 11.dp)) {
-                val w = size.width
-                val h = size.height
-                val crownPath = Path().apply {
-                    moveTo(w * 0.08f, h * 0.92f)
-                    lineTo(w * 0.16f, h * 0.25f)
-                    lineTo(w * 0.36f, h * 0.62f)
-                    lineTo(w * 0.50f, h * 0.06f)
-                    lineTo(w * 0.64f, h * 0.62f)
-                    lineTo(w * 0.84f, h * 0.25f)
-                    lineTo(w * 0.92f, h * 0.92f)
-                    close()
-                }
-                drawPath(
-                    path = crownPath,
-                    brush = Brush.verticalGradient(
-                        listOf(Color(0xFFFFF59D), Color(0xFFFFB300))
-                    )
-                )
-            }
-        }
-
-        Box(contentAlignment = Alignment.BottomCenter) {
-            Box(
-                modifier = Modifier
-                    .size(avatarSize)
-                    .clip(CircleShape)
-                    .background(Brush.linearGradient(ringColors))
-                    .padding(2.5.dp)
-                    .clip(CircleShape)
-                    .background(Color(0xFF221A14)),
-                contentAlignment = Alignment.Center
-            ) {
-                Icon(
-                    imageVector = Icons.Default.Person,
-                    contentDescription = "Rank $rank",
-                    tint = Color(0xDDFFF4D6),
-                    modifier = Modifier.size(avatarSize * 0.55f)
-                )
-            }
-
-            Box(
-                modifier = Modifier
-                    .offset(y = 4.dp)
-                    .size(16.dp)
-                    .clip(CircleShape)
-                    .background(badgeBg)
-                    .border(1.dp, Color(0xFFFFF8DC), CircleShape),
-                contentAlignment = Alignment.Center
-            ) {
-                Text(
-                    text = "$rank",
-                    fontSize = 9.sp,
-                    fontWeight = FontWeight.ExtraBold,
-                    color = Color.White
-                )
-            }
-        }
+                .align(Alignment.TopCenter)
+                .padding(top = 6.dp)
+        )
     }
 }
