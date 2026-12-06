@@ -16,6 +16,7 @@ class MainActivity : ComponentActivity() {
         super.onCreate(savedInstanceState)
         setContent {
             var showSplash by remember { mutableStateOf(true) }
+            var showHomepage by remember { mutableStateOf(false) }
 
             LaunchedEffect(Unit) {
                 delay(2200)
@@ -23,10 +24,10 @@ class MainActivity : ComponentActivity() {
             }
 
             MaterialTheme {
-                if (showSplash) {
-                    SplashScreen()
-                } else {
-                    LoginPage()
+                when {
+                    showSplash -> SplashScreen()
+                    showHomepage -> Homepage()
+                    else -> LoginPage(onGoogleClick = { showHomepage = true })
                 }
             }
         }
