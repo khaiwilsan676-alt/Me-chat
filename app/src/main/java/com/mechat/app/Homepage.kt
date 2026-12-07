@@ -144,8 +144,6 @@ fun Homepage() {
                         onSearchClick = { /* TODO: Open search */ },
                         onCreateRoomClick = { /* TODO: Open create/my room */ }
                     )
-                } else {
-                    SimpleTopHeader(title = tabs[pagerState.currentPage].label)
                 }
 
                 HorizontalPager(
