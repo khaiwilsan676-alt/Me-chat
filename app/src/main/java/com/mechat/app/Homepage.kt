@@ -115,6 +115,7 @@ fun Homepage() {
     val scope = rememberCoroutineScope()
     var selectedHomeSubTab by remember { mutableIntStateOf(0) } // 0 = Chatroom, 1 = Mine
     var showSearch by remember { mutableStateOf(false) }
+    var leaderboardTab by remember { mutableStateOf<String?>(null) }
 
     Scaffold(
         containerColor = PageBackgroundColor,
@@ -140,7 +141,12 @@ fun Homepage() {
             )
 
             // Header + Page content overlapping directly on top of the top background image
-            if (showSearch) {
+            if (leaderboardTab != null) {
+                LeaderboardPage(
+                    initialTab = leaderboardTab ?: "rich",
+                    onBack = { leaderboardTab = null }
+                )
+            } else if (showSearch) {
                 SearchPage(onBack = { showSearch = false })
             } else Column(modifier = Modifier.fillMaxSize()) {
                 if (pagerState.currentPage == 0) {
@@ -159,7 +165,10 @@ fun Homepage() {
                         .weight(1f)
                 ) { page ->
                     when (page) {
-                        0 -> HomeContent(selectedSubTab = selectedHomeSubTab)
+                        0 -> HomeContent(
+                            selectedSubTab = selectedHomeSubTab,
+                            onLeaderboardTab = { leaderboardTab = it }
+                        )
                         1 -> DiscoverPage()
                         2 -> MessagePage()
                         3 -> MePage()
@@ -552,7 +561,10 @@ private fun GoldenHousePlusIconButton(
 }
 
 @Composable
-private fun HomeContent(selectedSubTab: Int) {
+private fun HomeContent(
+    selectedSubTab: Int,
+    onLeaderboardTab: (String) -> Unit
+) {
     if (selectedSubTab == 1) {
         MinePage()
         return
@@ -576,21 +588,21 @@ private fun HomeContent(selectedSubTab: Int) {
                 title = "Rich",
                 imageUrl = RICH_CARD_IMAGE_URL,
                 modifier = Modifier.weight(1f),
-                onClick = { /* TODO: Open Rich leaderboard */ }
+                onClick = { onLeaderboardTab("rich") }
             )
 
             RankingImageCard(
                 title = "Charm",
                 imageUrl = CHARM_CARD_IMAGE_URL,
                 modifier = Modifier.weight(1f),
-                onClick = { /* TODO: Open Charm leaderboard */ }
+                onClick = { onLeaderboardTab("charm") }
             )
 
             RankingImageCard(
                 title = "Room",
                 imageUrl = ROOM_CARD_IMAGE_URL,
                 modifier = Modifier.weight(1f),
-                onClick = { /* TODO: Open Room leaderboard */ }
+                onClick = { onLeaderboardTab("room") }
             )
         }
     }
