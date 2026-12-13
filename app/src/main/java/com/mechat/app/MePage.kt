@@ -59,7 +59,7 @@ private const val ME_BASE_URL = "https://raw.githubusercontent.com/khaiwilsan676
 private const val ME_TOP_BG_URL =
     "${ME_BASE_URL}public/file_000000006c9c8211a0e9c5de09468690.png"
 private const val VIP_BANNER_URL =
-    "${ME_BASE_URL}public/IMG_20261206_215252.png"
+    "https://raw.githubusercontent.com/khaiwilsan676-alt/Khai-dev/main/public/IMG_20261210_135925.png"
 private const val COINS_ICON_URL =
     "${ME_BASE_URL}public/IMG_20261206_220642.png"
 private const val BEANS_ICON_URL =
