@@ -194,13 +194,16 @@ private fun TopBackgroundImageLayer(modifier: Modifier = Modifier) {
                 .wrapContentHeight()
         )
 
-        // Bottom 5% smooth fade mix into page background color
+        // Same soft dim + fade treatment used by the Me page (no blue overlay).
         Box(
             modifier = Modifier
                 .matchParentSize()
                 .background(
                     Brush.verticalGradient(
-                        0.95f to Color.Transparent,
+                        0.0f to Color.Transparent,
+                        0.32f to PageBackgroundColor.copy(alpha = 0.14f),
+                        0.62f to PageBackgroundColor.copy(alpha = 0.58f),
+                        0.85f to PageBackgroundColor.copy(alpha = 0.90f),
                         1.0f to PageBackgroundColor
                     )
                 )
