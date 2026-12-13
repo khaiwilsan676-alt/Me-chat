@@ -1,15 +1,153 @@
 package com.mechat.app
 
-import androidx.compose.foundation.layout.Box
+import androidx.compose.foundation.background
+import androidx.compose.foundation.clickable
+import androidx.compose.foundation.layout.Arrangement
+import androidx.compose.foundation.layout.Column
+import androidx.compose.foundation.layout.Row
+import androidx.compose.foundation.layout.Spacer
 import androidx.compose.foundation.layout.fillMaxSize
+import androidx.compose.foundation.layout.fillMaxWidth
+import androidx.compose.foundation.layout.padding
+import androidx.compose.foundation.layout.size
+import androidx.compose.foundation.shape.CircleShape
+import androidx.compose.material.icons.Icons
+import androidx.compose.material.icons.automirrored.filled.ArrowBack
+import androidx.compose.material3.Divider
+import androidx.compose.material3.Icon
+import androidx.compose.material3.Surface
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.getValue
+import androidx.compose.runtime.mutableStateOf
+import androidx.compose.runtime.remember
+import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.draw.clip
+import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.layout.ContentScale
+import androidx.compose.ui.res.painterResource
+import androidx.compose.ui.text.font.FontWeight
+import androidx.compose.ui.text.style.TextOverflow
+import androidx.compose.ui.unit.dp
+import androidx.compose.ui.unit.sp
+import coil.compose.AsyncImage
+
+private const val MECHAT_SYSTEM_AVATAR =
+    "https://raw.githubusercontent.com/khaiwilsan676-alt/Khai-dev/main/public/file_00000000a66881f8aa9e15d2fe2b9a0c.png"
+
+private data class OfficialConversation(
+    val name: String,
+    val preview: String,
+    val isTeam: Boolean
+)
 
 @Composable
 fun MessagePage() {
-    Box(Modifier.fillMaxSize(), contentAlignment = Alignment.Center) {
-        Text("Message")
+    var selectedConversation by remember { mutableStateOf<OfficialConversation?>(null) }
+    val conversations = remember {
+        listOf(
+            OfficialConversation("MeChat Team", "Welcome to MeChat!", true),
+            OfficialConversation("MeChat System", "System notifications will appear here", false)
+        )
+    }
+
+    Column(
+        modifier = Modifier
+            .fillMaxSize()
+            .background(Color(0xFFF6F6F8))
+    ) {
+        if (selectedConversation == null) {
+            Text(
+                text = "Message",
+                modifier = Modifier.padding(start = 16.dp, top = 14.dp, bottom = 14.dp),
+                fontSize = 21.sp,
+                fontWeight = FontWeight.Bold,
+                color = Color(0xFF202124)
+            )
+            conversations.forEachIndexed { index, conversation ->
+                Row(
+                    modifier = Modifier
+                        .fillMaxWidth()
+                        .clickable { selectedConversation = conversation }
+                        .padding(horizontal = 16.dp, vertical = 13.dp),
+                    verticalAlignment = Alignment.CenterVertically,
+                    horizontalArrangement = Arrangement.spacedBy(12.dp)
+                ) {
+                    if (conversation.isTeam) {
+                        Surface(
+                            modifier = Modifier.size(54.dp),
+                            shape = CircleShape,
+                            color = Color.White,
+                            shadowElevation = 1.dp
+                        ) {
+                            androidx.compose.foundation.Image(
+                                painter = painterResource(id = R.drawable.mechat_launcher),
+                                contentDescription = "MeChat logo",
+                                modifier = Modifier.padding(7.dp),
+                                contentScale = ContentScale.Fit
+                            )
+                        }
+                    } else {
+                        AsyncImage(
+                            model = MECHAT_SYSTEM_AVATAR,
+                            contentDescription = "MeChat System avatar",
+                            modifier = Modifier
+                                .size(54.dp)
+                                .clip(CircleShape)
+                                .background(Color(0xFFE7E7E7)),
+                            contentScale = ContentScale.Crop
+                        )
+                    }
+                    Column(modifier = Modifier.weight(1f)) {
+                        Text(
+                            text = conversation.name,
+                            fontSize = 15.sp,
+                            fontWeight = FontWeight.SemiBold,
+                            color = Color(0xFF202124),
+                            maxLines = 1,
+                            overflow = TextOverflow.Ellipsis
+                        )
+                        Spacer(Modifier.size(4.dp))
+                        Text(
+                            text = conversation.preview,
+                            fontSize = 13.sp,
+                            color = Color(0xFF888888),
+                            maxLines = 1,
+                            overflow = TextOverflow.Ellipsis
+                        )
+                    }
+                }
+                if (index != conversations.lastIndex) {
+                    Divider(
+                        modifier = Modifier.padding(start = 82.dp),
+                        color = Color(0xFFECECEF),
+                        thickness = 0.7.dp
+                    )
+                }
+            }
+        } else {
+            Row(
+                modifier = Modifier
+                    .fillMaxWidth()
+                    .padding(horizontal = 14.dp, vertical = 14.dp),
+                verticalAlignment = Alignment.CenterVertically,
+                horizontalArrangement = Arrangement.spacedBy(12.dp)
+            ) {
+                Icon(
+                    imageVector = Icons.AutoMirrored.Filled.ArrowBack,
+                    contentDescription = "Back",
+                    modifier = Modifier.clickable { selectedConversation = null },
+                    tint = Color(0xFF202124)
+                )
+                Text(
+                    text = selectedConversation!!.name,
+                    fontSize = 18.sp,
+                    fontWeight = FontWeight.SemiBold,
+                    color = Color(0xFF202124)
+                )
+            }
+        }
     }
 }
