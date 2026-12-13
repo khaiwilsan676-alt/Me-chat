@@ -26,6 +26,12 @@ import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
 import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.graphics.SolidColor
+import androidx.compose.ui.graphics.StrokeCap
+import androidx.compose.ui.graphics.StrokeJoin
+import androidx.compose.ui.graphics.vector.ImageVector
+import androidx.compose.ui.graphics.vector.path
+import androidx.compose.ui.graphics.ExperimentalGraphicsApi
 import androidx.compose.ui.layout.ContentScale
 import androidx.compose.ui.res.painterResource
 import androidx.compose.ui.text.font.FontWeight
@@ -33,6 +39,46 @@ import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import coil.compose.AsyncImage
+
+@OptIn(ExperimentalGraphicsApi::class)
+@Composable
+private fun rememberMeChatVerifiedHeaderIcon(): ImageVector {
+    return remember {
+        ImageVector.Builder(
+            name = "VerifiedChat",
+            defaultWidth = 48.dp,
+            defaultHeight = 48.dp,
+            viewportWidth = 48f,
+            viewportHeight = 48f
+        ).apply {
+            path(
+                stroke = SolidColor(Color.Black),
+                strokeLineWidth = 3.5f,
+                strokeLineCap = StrokeCap.Round,
+                strokeLineJoin = StrokeJoin.Round
+            ) {
+                moveTo(24f, 5f)
+                curveTo(13.5f, 5f, 5f, 13.5f, 5f, 24f)
+                curveTo(5f, 34.5f, 13.5f, 43f, 24f, 43f)
+                lineTo(38f, 43f)
+                lineTo(38f, 35.5f)
+                curveTo(38f, 33.5f, 43f, 29f, 43f, 24f)
+                curveTo(43f, 13.5f, 34.5f, 5f, 24f, 5f)
+                close()
+            }
+            path(
+                stroke = SolidColor(Color.Black),
+                strokeLineWidth = 4f,
+                strokeLineCap = StrokeCap.Round,
+                strokeLineJoin = StrokeJoin.Round
+            ) {
+                moveTo(15.5f, 23.5f)
+                lineTo(22f, 29.5f)
+                lineTo(33f, 18f)
+            }
+        }.build()
+    }
+}
 
 private const val MECHAT_SYSTEM_AVATAR =
     "https://raw.githubusercontent.com/khaiwilsan676-alt/Khai-dev/main/public/file_00000000a66881f8aa9e15d2fe2b9a0c.png"
@@ -59,13 +105,29 @@ fun MessagePage() {
             .background(Color(0xFFF6F6F8))
     ) {
         if (selectedConversation == null) {
-            Text(
-                text = "Message",
-                modifier = Modifier.padding(start = 16.dp, top = 14.dp, bottom = 14.dp),
-                fontSize = 21.sp,
-                fontWeight = FontWeight.Bold,
-                color = Color(0xFF202124)
-            )
+            androidx.compose.foundation.layout.Box(
+                modifier = Modifier
+                    .fillMaxWidth()
+                    .padding(top = 12.dp, bottom = 12.dp)
+                    .sizeIn(minHeight = 32.dp)
+            ) {
+                Text(
+                    text = "Message",
+                    modifier = Modifier.align(Alignment.Center),
+                    fontSize = 24.sp,
+                    fontWeight = FontWeight.ExtraBold,
+                    color = Color(0xFF202124)
+                )
+                Icon(
+                    imageVector = rememberMeChatVerifiedHeaderIcon(),
+                    contentDescription = "Verified chat",
+                    tint = Color.Unspecified,
+                    modifier = Modifier
+                        .align(Alignment.CenterEnd)
+                        .padding(end = 16.dp)
+                        .size(30.dp)
+                )
+            }
             conversations.forEachIndexed { index, conversation ->
                 Row(
                     modifier = Modifier
