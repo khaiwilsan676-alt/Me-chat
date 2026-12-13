@@ -113,16 +113,19 @@ fun Homepage() {
     val pagerState = rememberPagerState(initialPage = 0, pageCount = { tabs.size })
     val scope = rememberCoroutineScope()
     var selectedHomeSubTab by remember { mutableIntStateOf(0) } // 0 = Chatroom, 1 = Mine
+    var showSearch by remember { mutableStateOf(false) }
 
     Scaffold(
         containerColor = PageBackgroundColor,
         bottomBar = {
-            CustomBottomNavBar(
-                selectedIndex = pagerState.currentPage,
-                onSelect = { index ->
-                    scope.launch { pagerState.animateScrollToPage(index) }
-                }
-            )
+            if (!showSearch) {
+                CustomBottomNavBar(
+                    selectedIndex = pagerState.currentPage,
+                    onSelect = { index ->
+                        scope.launch { pagerState.animateScrollToPage(index) }
+                    }
+                )
+            }
         }
     ) { innerPadding ->
         Box(
@@ -136,12 +139,14 @@ fun Homepage() {
             )
 
             // Header + Page content overlapping directly on top of the top background image
-            Column(modifier = Modifier.fillMaxSize()) {
+            if (showSearch) {
+                SearchPage(onBack = { showSearch = false })
+            } else Column(modifier = Modifier.fillMaxSize()) {
                 if (pagerState.currentPage == 0) {
                     HomeTopHeader(
                         selectedSubTab = selectedHomeSubTab,
                         onSubTabSelect = { selectedHomeSubTab = it },
-                        onSearchClick = { /* TODO: Open search */ },
+                        onSearchClick = { showSearch = true },
                         onCreateRoomClick = { /* TODO: Open create/my room */ }
                     )
                 }
