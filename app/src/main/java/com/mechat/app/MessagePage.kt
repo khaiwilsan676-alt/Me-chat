@@ -3,6 +3,9 @@ package com.mechat.app
 import androidx.compose.foundation.background
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.Arrangement
+import androidx.compose.foundation.layout.Box
+import androidx.compose.foundation.layout.height
+import androidx.compose.foundation.layout.statusBarsPadding
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.Spacer
@@ -25,6 +28,7 @@ import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
+import androidx.compose.ui.graphics.Brush
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.SolidColor
 import androidx.compose.ui.graphics.StrokeCap
@@ -80,6 +84,11 @@ private fun rememberMeChatVerifiedHeaderIcon(): ImageVector {
     }
 }
 
+private const val MECHAT_TOP_BG =
+    "https://raw.githubusercontent.com/khaiwilsan676-alt/Me-chat/main/public/file_000000006c9c8211a0e9c5de09468690.png"
+
+private val MessagePageBackground = Color(0xFFF6F6F8)
+
 private const val MECHAT_SYSTEM_AVATAR =
     "https://raw.githubusercontent.com/khaiwilsan676-alt/Khai-dev/main/public/file_00000000a66881f8aa9e15d2fe2b9a0c.png"
 
@@ -99,11 +108,17 @@ fun MessagePage() {
         )
     }
 
-    Column(
+    Box(
         modifier = Modifier
             .fillMaxSize()
-            .background(Color(0xFFF6F6F8))
+            .background(MessagePageBackground)
     ) {
+        MessagePageTopBackground(modifier = Modifier.align(Alignment.TopCenter))
+        Column(
+            modifier = Modifier
+                .fillMaxSize()
+                .statusBarsPadding()
+        ) {
         if (selectedConversation == null) {
             androidx.compose.foundation.layout.Box(
                 modifier = Modifier
@@ -143,12 +158,17 @@ fun MessagePage() {
                             color = Color.White,
                             shadowElevation = 1.dp
                         ) {
-                            androidx.compose.foundation.Image(
-                                painter = painterResource(id = R.drawable.mechat_launcher),
-                                contentDescription = "MeChat logo",
-                                modifier = Modifier.padding(7.dp),
-                                contentScale = ContentScale.Fit
-                            )
+                            Box(
+                                modifier = Modifier.fillMaxSize().clip(CircleShape),
+                                contentAlignment = Alignment.Center
+                            ) {
+                                androidx.compose.foundation.Image(
+                                    painter = painterResource(id = R.drawable.mechat_launcher),
+                                    contentDescription = "MeChat logo",
+                                    modifier = Modifier.fillMaxSize().padding(7.dp),
+                                    contentScale = ContentScale.Fit
+                                )
+                            }
                         }
                     } else {
                         AsyncImage(
@@ -210,5 +230,34 @@ fun MessagePage() {
                 )
             }
         }
+    }
+}
+
+@Composable
+private fun MessagePageTopBackground(modifier: Modifier = Modifier) {
+    Box(
+        modifier = modifier
+            .fillMaxWidth()
+            .height(260.dp)
+    ) {
+        AsyncImage(
+            model = MECHAT_TOP_BG,
+            contentDescription = null,
+            contentScale = ContentScale.Crop,
+            modifier = Modifier.fillMaxSize()
+        )
+        Box(
+            modifier = Modifier
+                .fillMaxSize()
+                .background(
+                    Brush.verticalGradient(
+                        0.0f to Color.Transparent,
+                        0.32f to MessagePageBackground.copy(alpha = 0.14f),
+                        0.62f to MessagePageBackground.copy(alpha = 0.58f),
+                        0.85f to MessagePageBackground.copy(alpha = 0.90f),
+                        1.0f to MessagePageBackground
+                    )
+                )
+        )
     }
 }
