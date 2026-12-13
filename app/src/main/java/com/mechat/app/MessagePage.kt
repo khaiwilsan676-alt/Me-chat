@@ -231,6 +231,7 @@ fun MessagePage() {
             }
         }
     }
+    }
 }
 
 @Composable
