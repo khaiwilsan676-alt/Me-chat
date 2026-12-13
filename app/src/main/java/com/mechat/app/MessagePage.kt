@@ -109,7 +109,6 @@ fun MessagePage() {
                 modifier = Modifier
                     .fillMaxWidth()
                     .padding(top = 12.dp, bottom = 12.dp)
-                    .sizeIn(minHeight = 32.dp)
             ) {
                 Text(
                     text = "Message",
