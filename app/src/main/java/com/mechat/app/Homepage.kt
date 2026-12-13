@@ -605,6 +605,16 @@ private fun HomeContent(
                 onClick = { onLeaderboardTab("room") }
             )
         }
+
+        AsyncImage(
+            model = "${BASE_ICON_URL}public/IMG_20261213_215302.png",
+            contentDescription = null,
+            contentScale = ContentScale.Fit,
+            modifier = Modifier
+                .width(160.dp)
+                .height(76.dp)
+                .padding(top = 2.dp)
+        )
     }
 }
 
