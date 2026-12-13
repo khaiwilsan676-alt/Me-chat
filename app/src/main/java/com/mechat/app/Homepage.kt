@@ -554,17 +554,7 @@ private fun GoldenHousePlusIconButton(
 @Composable
 private fun HomeContent(selectedSubTab: Int) {
     if (selectedSubTab == 1) {
-        Box(
-            modifier = Modifier.fillMaxSize(),
-            contentAlignment = Alignment.Center
-        ) {
-            Text(
-                text = "My Rooms",
-                fontSize = 16.sp,
-                fontWeight = FontWeight.SemiBold,
-                color = Color(0xFF6B655C)
-            )
-        }
+        MinePage()
         return
     }
 
