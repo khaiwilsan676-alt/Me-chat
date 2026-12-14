@@ -611,8 +611,8 @@ private fun HomeContent(
             contentDescription = null,
             contentScale = ContentScale.Fit,
             modifier = Modifier
-                .width(160.dp)
-                .height(76.dp)
+                .width(110.dp)
+                .height(52.dp)
                 .padding(top = 2.dp)
         )
     }
