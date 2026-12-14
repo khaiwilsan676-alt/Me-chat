@@ -942,10 +942,3 @@ private fun LoginPrivacySection(title: String, body: String) {
         Text(body, color = Color(0xFF374151), fontSize = 14.sp, lineHeight = 22.sp)
     }
 }
-    val showingLoader = isLoading || localLoading
-
-    if (showPrivacyPolicy) {
-        MeChatLoginPrivacyPolicyScreen(onBack = { showPrivacyPolicy = false })
-        return
-    }
-
