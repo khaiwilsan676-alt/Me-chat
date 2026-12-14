@@ -1,6 +1,7 @@
 package com.mechat.app
 
 import androidx.compose.foundation.Image
+import androidx.compose.foundation.Canvas
 import androidx.compose.foundation.background
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.*
@@ -15,9 +16,11 @@ import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
 import androidx.compose.ui.graphics.Brush
 import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.graphics.drawscope.Stroke
 import androidx.compose.ui.layout.ContentScale
 import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.text.font.FontWeight
+import androidx.compose.ui.text.TextStyle
 import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
@@ -69,52 +72,78 @@ fun LeaderboardPage(
                     )
                 )
                 Column(Modifier.fillMaxWidth().statusBarsPadding()) {
+                    val tabTitleGradient = Brush.horizontalGradient(
+                        colors = listOf(Color.White, Color(0xFFFCE28B), Color(0xFFE5B83B))
+                    )
                     Row(
-                        Modifier.fillMaxWidth().height(54.dp).padding(horizontal = 14.dp),
+                        Modifier.fillMaxWidth().height(48.dp).padding(horizontal = 12.dp),
                         verticalAlignment = Alignment.CenterVertically
                     ) {
-                        Text("‹", color = Color.White, fontSize = 34.sp,
-                            modifier = Modifier.clickable(onClick = onBack).padding(end = 14.dp))
-                        Text("Leaderboard", color = Color.White, fontSize = 19.sp, fontWeight = FontWeight.Bold)
-                    }
-                    Row(
-                        Modifier.fillMaxWidth().padding(horizontal = 18.dp, vertical = 4.dp)
-                            .clip(RoundedCornerShape(24.dp)).background(Color.Black.copy(alpha = 0.34f))
-                            .padding(4.dp),
-                        verticalAlignment = Alignment.CenterVertically
-                    ) {
-                        tabs.forEach { (id, label) ->
-                            Row(
-                                Modifier.weight(1f).height(40.dp)
-                                    .clip(RoundedCornerShape(20.dp))
-                                    .background(if (selectedTab == id) Color(0xFFB77B32) else Color.Transparent)
-                                    .clickable { selectedTab = id },
-                                horizontalArrangement = Arrangement.Center,
-                                verticalAlignment = Alignment.CenterVertically
-                            ) {
-                                when (id) {
-                                    "rich" -> AsyncImage(
-                                        model = LB_RICH_ICON, contentDescription = null,
-                                        modifier = Modifier.size(22.dp), contentScale = ContentScale.Fit
-                                    )
-}
-                                Spacer(Modifier.width(5.dp))
-                                Text(label, color = Color.White, fontSize = 14.sp, fontWeight = FontWeight.SemiBold)
+                        AsyncImage(
+                            model = LB_ASSET_ROOT + "file_0000000051d881f5af4f9cf84a56dcd3.png",
+                            contentDescription = "Back",
+                            modifier = Modifier.size(32.dp).clickable(onClick = onBack),
+                            contentScale = ContentScale.Fit
+                        )
+                        Row(
+                            Modifier.weight(1f),
+                            horizontalArrangement = Arrangement.SpaceEvenly,
+                            verticalAlignment = Alignment.CenterVertically
+                        ) {
+                            tabs.forEach { (id, label) ->
+                                Column(
+                                    horizontalAlignment = Alignment.CenterHorizontally,
+                                    modifier = Modifier.clickable { selectedTab = id }.padding(horizontal = 8.dp)
+                                ) {
+                                    if (selectedTab == id) {
+                                        Text(label, style = TextStyle(
+                                            brush = tabTitleGradient,
+                                            fontSize = 16.sp,
+                                            fontWeight = FontWeight.Bold
+                                        ))
+                                        Canvas(Modifier.offset(y = (-2).dp).size(width = 24.dp, height = 6.dp)) {
+                                            drawArc(
+                                                brush = tabTitleGradient,
+                                                startAngle = 0f,
+                                                sweepAngle = 180f,
+                                                useCenter = false,
+                                                style = Stroke(width = 5f, cap = androidx.compose.ui.graphics.StrokeCap.Round)
+                                            )
+                                        }
+                                    } else {
+                                        Text(label, color = Color(0xFFAAAAAA), fontSize = 16.sp, fontWeight = FontWeight.SemiBold)
+                                        Spacer(Modifier.height(6.dp))
+                                    }
+                                }
                             }
                         }
                     }
                     Row(
-                        Modifier.fillMaxWidth().padding(top = 12.dp, start = 22.dp, end = 22.dp),
-                        horizontalArrangement = Arrangement.Center
+                        Modifier.fillMaxWidth().offset(y = (-2).dp).padding(horizontal = 12.dp, vertical = 2.dp),
+                        horizontalArrangement = Arrangement.Start
                     ) {
-                        periods.forEach { (id, label) ->
-                            Text(
-                                label,
-                                color = if (selectedPeriod == id) LbGold else Color.White.copy(alpha = 0.72f),
-                                fontSize = 13.sp,
-                                fontWeight = if (selectedPeriod == id) FontWeight.Bold else FontWeight.Normal,
-                                modifier = Modifier.clickable { selectedPeriod = id }.padding(horizontal = 18.dp, vertical = 7.dp)
-                            )
+                        Row(
+                            Modifier.width(220.dp).height(30.dp)
+                                .background(Color(0xCC110A07), RoundedCornerShape(24.dp))
+                                .padding(2.dp),
+                            horizontalArrangement = Arrangement.SpaceBetween
+                        ) {
+                            periods.forEach { (id, label) ->
+                                Box(
+                                    Modifier.weight(1f).fillMaxHeight()
+                                        .clip(RoundedCornerShape(22.dp))
+                                        .background(
+                                            if (selectedPeriod == id) Brush.verticalGradient(
+                                                listOf(Color(0xFFE7B865), Color(0xFFBA7627), Color(0xFF743410))
+                                            ) else Brush.verticalGradient(listOf(Color.Transparent, Color.Transparent))
+                                        )
+                                        .clickable { selectedPeriod = id },
+                                    contentAlignment = Alignment.Center
+                                ) {
+                                    Text(label, color = if (selectedPeriod == id) Color.White else Color(0xFF8A857D),
+                                        fontSize = 13.sp, fontWeight = FontWeight.SemiBold)
+                                }
+                            }
                         }
                     }
                 }
