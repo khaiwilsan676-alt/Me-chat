@@ -120,7 +120,7 @@ fun Homepage() {
     Scaffold(
         containerColor = PageBackgroundColor,
         bottomBar = {
-            if (!showSearch) {
+            if (!showSearch && leaderboardTab == null) {
                 CustomBottomNavBar(
                     selectedIndex = pagerState.currentPage,
                     onSelect = { index ->
