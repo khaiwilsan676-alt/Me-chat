@@ -611,8 +611,8 @@ private fun HomeContent(
             contentDescription = null,
             contentScale = ContentScale.Fit,
             modifier = Modifier
-                .width(110.dp)
-                .height(52.dp)
+                .width(160.dp)
+                .height(76.dp)
                 .padding(top = 2.dp)
         )
     }
@@ -698,10 +698,10 @@ private fun RankingImageCard(
         AsyncImage(
             model = imageRequest,
             contentDescription = title,
-            contentScale = ContentScale.FillWidth,
+            contentScale = ContentScale.FillBounds,
             modifier = Modifier
                 .fillMaxWidth()
-                .wrapContentHeight()
+                .height(76.dp)
         )
 
         Text(
