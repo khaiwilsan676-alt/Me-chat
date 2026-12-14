@@ -116,11 +116,12 @@ fun Homepage() {
     var selectedHomeSubTab by remember { mutableIntStateOf(0) } // 0 = Chatroom, 1 = Mine
     var showSearch by remember { mutableStateOf(false) }
     var leaderboardTab by remember { mutableStateOf<String?>(null) }
+    var openedMeSubPage by remember { mutableStateOf<String?>(null) }
 
     Scaffold(
         containerColor = PageBackgroundColor,
         bottomBar = {
-            if (!showSearch && leaderboardTab == null) {
+            if (!showSearch && leaderboardTab == null && openedMeSubPage == null) {
                 CustomBottomNavBar(
                     selectedIndex = pagerState.currentPage,
                     onSelect = { index ->
@@ -141,7 +142,11 @@ fun Homepage() {
             )
 
             // Header + Page content overlapping directly on top of the top background image
-            if (leaderboardTab != null) {
+            if (openedMeSubPage == "Settings") {
+                SettingsPage(onBack = { openedMeSubPage = null })
+            } else if (openedMeSubPage == "Help & Feedback") {
+                HelpFeedbackPage(onBack = { openedMeSubPage = null })
+            } else if (leaderboardTab != null) {
                 LeaderboardPage(
                     initialTab = leaderboardTab ?: "rich",
                     onBack = { leaderboardTab = null }
@@ -171,7 +176,10 @@ fun Homepage() {
                         )
                         1 -> DiscoverPage()
                         2 -> MessagePage()
-                        3 -> MePage()
+                        3 -> MePage(
+                            onSettingClick = { openedMeSubPage = "Settings" },
+                            onHelpFeedbackClick = { openedMeSubPage = "Help & Feedback" }
+                        )
                     }
                 }
             }
