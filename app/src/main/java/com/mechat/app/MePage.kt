@@ -97,7 +97,6 @@ fun MePage(
     onHostCenterClick: () -> Unit = {},
     onInviteFriendsClick: () -> Unit = {},
     onSettingClick: () -> Unit = {},
-    onNetworkTestClick: () -> Unit = {},
     onHelpFeedbackClick: () -> Unit = {},
     onAboutClick: () -> Unit = {}
 ) {
@@ -324,11 +323,6 @@ fun MePage(
                     title = "Setting",
                     onClick = onSettingClick,
                     leadingIcon = { SettingOutlineIcon() }
-                )
-                MenuOptionRow(
-                    title = "Network Test",
-                    onClick = onNetworkTestClick,
-                    leadingIcon = { NetworkTestOutlineIcon() }
                 )
                 MenuOptionRow(
                     title = "Help & Feedback",
