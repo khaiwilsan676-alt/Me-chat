@@ -27,7 +27,6 @@ import coil.request.ImageRequest
 private const val LB_ASSET_ROOT = "https://raw.githubusercontent.com/khaiwilsan676-alt/Me-chat/main/public/"
 private const val LB_TOP_BACKGROUND = LB_ASSET_ROOT + "file_00000000ecfc8211a8c5eeb08eb8e9e5.png"
 private const val LB_RICH_ICON = LB_ASSET_ROOT + "file_000000006c588211a217b2f30d915252.png"
-private const val LB_CHARM_ICON = LB_ASSET_ROOT + "file_00000000dc2c81faaf8361062b511d56.png"
 private const val LB_FIRST_FRAME = LB_ASSET_ROOT + "file_0000000038d081fabf8d302ba94e321c.png"
 private const val LB_SECOND_FRAME = LB_ASSET_ROOT + "IMG_20261213_230015.png"
 private const val LB_THIRD_FRAME = LB_ASSET_ROOT + "IMG_20261213_230043.png"
@@ -50,7 +49,7 @@ fun LeaderboardPage(
     Box(Modifier.fillMaxSize().background(LbBackground)) {
         Column(Modifier.fillMaxSize()) {
             Box(
-                modifier = Modifier.fillMaxWidth().height(274.dp)
+                modifier = Modifier.fillMaxWidth().height((LocalContext.current.resources.displayMetrics.heightPixels / LocalContext.current.resources.displayMetrics.density * 0.60f).dp)
             ) {
                 AsyncImage(
                     model = ImageRequest.Builder(LocalContext.current).data(LB_TOP_BACKGROUND).crossfade(false).build(),
@@ -98,11 +97,7 @@ fun LeaderboardPage(
                                         model = LB_RICH_ICON, contentDescription = null,
                                         modifier = Modifier.size(22.dp), contentScale = ContentScale.Fit
                                     )
-                                    "charm" -> AsyncImage(
-                                        model = LB_CHARM_ICON, contentDescription = null,
-                                        modifier = Modifier.size(22.dp), contentScale = ContentScale.Fit
-                                    )
-                                }
+}
                                 Spacer(Modifier.width(5.dp))
                                 Text(label, color = Color.White, fontSize = 14.sp, fontWeight = FontWeight.SemiBold)
                             }
