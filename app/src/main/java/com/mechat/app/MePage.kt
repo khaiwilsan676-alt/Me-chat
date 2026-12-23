@@ -67,7 +67,7 @@ private const val DRESS_ICON_URL =
 private const val BAG_ICON_URL =
     "${ME_BASE_URL}public/IMG_20261223_210253.png"
 
-private val MePageBackground = Color(0xFFF6F6F8)
+private val MePageBackground = Color(0xFFF2F3F5)
 private val MeTopYellowBlendBrush = Brush.verticalGradient(
     colorStops = arrayOf(
         0.0f to Color(0xFFFFDE59),
