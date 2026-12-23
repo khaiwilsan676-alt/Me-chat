@@ -68,14 +68,14 @@ private const val BAG_ICON_URL =
     "${ME_BASE_URL}public/IMG_20261223_210253.png"
 
 private val MePageBackground = Color(0xFFF2F3F5)
-private val MeTopYellowBlendBrush = Brush.horizontalGradient(
+private val MeTopPastelBrush = Brush.horizontalGradient(
     colorStops = arrayOf(
-        0.0f to Color(0xFFC5F7DB),
-        0.48f to Color(0xFFF3F8F6),
-        1.0f to Color(0xFFE7CCFF)
+        0.0f to Color(0xFFB1EBCB),
+        0.48f to Color(0xFFE9F0EC),
+        1.0f to Color(0xFFD9BCEB)
     )
 )
-private val MeTopYellowBlendBrushFade = Brush.verticalGradient(
+private val MeTopPastelBrushFade = Brush.verticalGradient(
     colorStops = arrayOf(
         0.0f to Color.Transparent,
         0.45f to MePageBackground.copy(alpha = 0.28f),
@@ -122,13 +122,13 @@ fun MePage(
             .fillMaxSize()
             .background(MePageBackground)
     ) {
-        // Top 30dp Yellow color mixing smoothly into page background
+        // Top pastel gradient blending smoothly into page background
         Box(
             modifier = Modifier
                 .fillMaxWidth()
                 .align(Alignment.TopCenter)
-                .background(MeTopYellowBlendBrush)
-                .background(MeTopYellowBlendBrushFade)
+                .background(MeTopPastelBrush)
+                .background(MeTopPastelBrushFade)
                 .statusBarsPadding()
                 .height(60.dp)
         )
