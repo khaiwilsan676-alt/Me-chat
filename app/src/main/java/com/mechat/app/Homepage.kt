@@ -88,7 +88,16 @@ private const val CHARM_CARD_IMAGE_URL =
 private const val ROOM_CARD_IMAGE_URL =
     "${BASE_ICON_URL}public/IMG_20261223_205842.png"
 
-private val PageBackgroundColor = Color.White
+// Grey page background + Top 30dp Yellow mixing smoothly into Grey
+private val PageBackgroundColor = Color(0xFFF2F3F5)
+private val TopYellowGreyBlendBrush = Brush.verticalGradient(
+    colorStops = arrayOf(
+        0.0f to Color(0xFFFFDE59),
+        0.45f to Color(0xFFFFEB99),
+        0.78f to Color(0xFFF7F2DC),
+        1.0f to PageBackgroundColor
+    )
+)
 
 private data class MainTab(
     val label: String,
@@ -227,6 +236,18 @@ fun Homepage() {
             } else if (showSearch) {
                 SearchPage(onBack = { showSearch = false })
             } else {
+                // Top 30dp Yellow color mixing smoothly into Grey background
+                if (pagerState.currentPage == 0) {
+                    Box(
+                        modifier = Modifier
+                            .fillMaxWidth()
+                            .align(Alignment.TopCenter)
+                            .background(TopYellowGreyBlendBrush)
+                            .statusBarsPadding()
+                            .height(30.dp)
+                    )
+                }
+
                 Column(modifier = Modifier.fillMaxSize()) {
                     if (pagerState.currentPage == 0) {
                         HomeTopHeader(
@@ -402,7 +423,7 @@ private fun CustomBottomNavBar(
                     .background(BottomBarBackgroundColor, barShape)
             )
 
-            // Subtle outline around the pill + bump so it stays crisp on white background
+            // Subtle outline around the pill + bump so it stays crisp
             Canvas(modifier = Modifier.fillMaxSize()) {
                 val usableWidth = (size.width - rowPadPx * 2f).coerceAtLeast(1f)
                 val tabWidth = usableWidth / tabs.size.toFloat()
