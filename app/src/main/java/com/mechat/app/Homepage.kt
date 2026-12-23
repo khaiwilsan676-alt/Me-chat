@@ -274,6 +274,7 @@ fun Homepage() {
     var showSearch by remember { mutableStateOf(false) }
     var leaderboardTab by remember { mutableStateOf<String?>(null) }
     var openedMeSubPage by remember { mutableStateOf<String?>(null) }
+    var openedRoom by remember { mutableStateOf<HomeRoomItem?>(null) }
 
     Scaffold(
         containerColor = PageBackgroundColor
@@ -287,6 +288,16 @@ fun Homepage() {
                 SettingsPage(onBack = { openedMeSubPage = null })
             } else if (openedMeSubPage == "Help & Feedback") {
                 HelpFeedbackPage(onBack = { openedMeSubPage = null })
+            } else if (openedRoom != null) {
+                val room = openedRoom!!
+                RoomPage(
+                    roomTitle = room.title,
+                    roomId = room.roomNo,
+                    onlineCount = room.onlineCount,
+                    coverUrl = room.coverUrl,
+                    coverColors = room.coverColors,
+                    onBack = { openedRoom = null }
+                )
             } else if (leaderboardTab != null) {
                 LeaderboardPage(
                     initialTab = leaderboardTab ?: "rich",
@@ -327,7 +338,8 @@ fun Homepage() {
                         when (page) {
                             0 -> HomeContent(
                                 selectedSubTab = selectedHomeSubTab,
-                                onLeaderboardTab = { leaderboardTab = it }
+                                onLeaderboardTab = { leaderboardTab = it },
+                                onRoomClick = { openedRoom = it }
                             )
                             1 -> MessagePage()
                             2 -> MePage(
@@ -852,7 +864,8 @@ private fun HousePlusOutlineIconButton(
 @Composable
 private fun HomeContent(
     selectedSubTab: Int,
-    onLeaderboardTab: (String) -> Unit
+    onLeaderboardTab: (String) -> Unit,
+    onRoomClick: (HomeRoomItem) -> Unit
 ) {
     if (selectedSubTab == 1) {
         MinePage()
@@ -913,7 +926,7 @@ private fun HomeContent(
         // Uske baad 2 square rooms per row: (4,5), (6,7), aur (8) ek column mein
         SquareRoomsGridSection(
             rooms = displayRooms,
-            onRoomClick = { /* TODO: Open room */ }
+            onRoomClick = onRoomClick
         )
 
         // Extra bottom space so last room card scrolls cleanly above floating bottom bar
