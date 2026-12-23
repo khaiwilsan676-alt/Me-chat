@@ -9,11 +9,13 @@ import androidx.compose.foundation.Canvas
 import androidx.compose.foundation.background
 import androidx.compose.foundation.border
 import androidx.compose.foundation.clickable
+import androidx.compose.foundation.horizontalScroll
 import androidx.compose.foundation.interaction.MutableInteractionSource
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.Row
+import androidx.compose.foundation.layout.Spacer
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
@@ -44,7 +46,9 @@ import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
 import androidx.compose.ui.draw.drawWithContent
 import androidx.compose.ui.draw.shadow
+import androidx.compose.ui.geometry.CornerRadius
 import androidx.compose.ui.geometry.Offset
+import androidx.compose.ui.geometry.Size
 import androidx.compose.ui.graphics.BlendMode
 import androidx.compose.ui.graphics.Brush
 import androidx.compose.ui.graphics.Color
@@ -52,14 +56,14 @@ import androidx.compose.ui.graphics.ColorFilter
 import androidx.compose.ui.graphics.ColorMatrix
 import androidx.compose.ui.graphics.CompositingStrategy
 import androidx.compose.ui.graphics.Path
-import androidx.compose.ui.graphics.Shadow
 import androidx.compose.ui.graphics.StrokeCap
+import androidx.compose.ui.graphics.StrokeJoin
 import androidx.compose.ui.graphics.drawscope.Stroke
 import androidx.compose.ui.graphics.graphicsLayer
 import androidx.compose.ui.layout.ContentScale
 import androidx.compose.ui.platform.LocalContext
-import androidx.compose.ui.text.TextStyle
 import androidx.compose.ui.text.font.FontWeight
+import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.Dp
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
@@ -69,18 +73,16 @@ import kotlinx.coroutines.launch
 
 private const val BASE_ICON_URL = "https://raw.githubusercontent.com/khaiwilsan676-alt/Me-chat/main/"
 
-private const val TOP_BG_IMAGE_URL =
-    "${BASE_ICON_URL}public/file_000000006c9c8211a0e9c5de09468690.png"
 private const val BANNER_IMAGE_URL =
     "${BASE_ICON_URL}public/file_000000003f988211b4d722b81c32d3da.png"
 private const val RICH_CARD_IMAGE_URL =
-    "${BASE_ICON_URL}public/IMG_20261206_125806.png"
+    "${BASE_ICON_URL}public/IMG_20261223_205806.png"
 private const val CHARM_CARD_IMAGE_URL =
-    "${BASE_ICON_URL}public/IMG_20261206_125746.png"
+    "${BASE_ICON_URL}public/IMG_20261223_205827.png"
 private const val ROOM_CARD_IMAGE_URL =
-    "${BASE_ICON_URL}public/IMG_20261206_125709.png"
+    "${BASE_ICON_URL}public/IMG_20261223_205842.png"
 
-private val PageBackgroundColor = Color(0xFFF6F6F8)
+private val PageBackgroundColor = Color.White
 
 private data class MainTab(
     val label: String,
@@ -88,10 +90,97 @@ private data class MainTab(
 )
 
 private val tabs = listOf(
-    MainTab("Home", "${BASE_ICON_URL}public/IMG_20261205_165847.png"),
-    MainTab("Discover", "${BASE_ICON_URL}public/IMG_20261205_165923.png"),
-    MainTab("Message", "${BASE_ICON_URL}public/IMG_20261205_165954.png"),
-    MainTab("Me", "${BASE_ICON_URL}public/IMG_20261205_170015.png")
+    MainTab("Chat", "${BASE_ICON_URL}public/IMG_20261223_210754.png"),
+    MainTab("Message", "${BASE_ICON_URL}public/IMG_20261223_210732.png"),
+    MainTab("Me", "${BASE_ICON_URL}public/IMG_20261223_210706.png")
+)
+
+private data class CountryTab(
+    val code: String,
+    val name: String
+)
+
+private val countryTabs = listOf(
+    CountryTab("IN", "India"),
+    CountryTab("PK", "Pakistan"),
+    CountryTab("BD", "Bangladesh"),
+    CountryTab("NP", "Nepal"),
+    CountryTab("AE", "UAE"),
+    CountryTab("SA", "Saudi"),
+    CountryTab("ID", "Indonesia"),
+    CountryTab("US", "USA"),
+    CountryTab("GB", "UK")
+)
+
+private data class HomeRoomItem(
+    val id: String,
+    val title: String,
+    val tag: String,
+    val countryCode: String,
+    val badgeText: String?,
+    val badgeColor: Color,
+    val subtitle: String,
+    val onlineCount: Int,
+    val coverUrl: String? = null,
+    val coverColors: List<Color>
+)
+
+private val sampleRooms = listOf(
+    HomeRoomItem(
+        id = "room_1",
+        title = "up78khan Royal Room",
+        tag = "Chat",
+        countryCode = "IN",
+        badgeText = "up78 kha",
+        badgeColor = Color(0xFF6BA68A),
+        subtitle = "Apni be-izzati par muskurao...",
+        onlineCount = 9593,
+        coverColors = listOf(Color(0xFF3E4C59), Color(0xFF1F2933))
+    ),
+    HomeRoomItem(
+        id = "room_2",
+        title = "SHIVA AGENCY",
+        tag = "Chat",
+        countryCode = "IN",
+        badgeText = "Dragon",
+        badgeColor = Color(0xFFF3B83A),
+        subtitle = "Top gifting & recharge lounge",
+        onlineCount = 9190,
+        coverColors = listOf(Color(0xFF2B1B17), Color(0xFF8B5E1A))
+    ),
+    HomeRoomItem(
+        id = "room_3",
+        title = "shreya_Official",
+        tag = "Chat",
+        countryCode = "IN",
+        badgeText = "friend",
+        badgeColor = Color(0xFF6BA68A),
+        subtitle = "WELCOME TO MY ROOM...",
+        onlineCount = 7895,
+        coverColors = listOf(Color(0xFF6A3E52), Color(0xFF2E1A24))
+    ),
+    HomeRoomItem(
+        id = "room_4",
+        title = "Midnight Chill Zone",
+        tag = "Chat",
+        countryCode = "IN",
+        badgeText = null,
+        badgeColor = Color(0xFF6BA68A),
+        subtitle = "Non-stop music & fun vibes",
+        onlineCount = 7562,
+        coverColors = listOf(Color(0xFF2B4C7E), Color(0xFF162447))
+    ),
+    HomeRoomItem(
+        id = "room_5",
+        title = "DARK KNIGHT",
+        tag = "Chat",
+        countryCode = "IN",
+        badgeText = "M..M",
+        badgeColor = Color(0xFFF3B83A),
+        subtitle = "My silence is my attitude,...",
+        onlineCount = 6839,
+        coverColors = listOf(Color(0xFF232526), Color(0xFF414345))
+    )
 )
 
 // Grayscale filter for unselected colorless icons
@@ -99,21 +188,15 @@ private val ColorlessFilter = ColorFilter.colorMatrix(
     ColorMatrix().apply { setToSaturation(0f) }
 )
 
-// Bottom bar: Warm cream-gold gradient
-private val BottomBarBrush = Brush.verticalGradient(
-    colors = listOf(
-        Color(0xFFFFFDF7),
-        Color(0xFFF3E2BC)
-    )
-)
-private val BottomSelectedColor = Color(0xFF9C691C)
-private val BottomUnselectedColor = Color(0xFFA8997E)
+private val BottomBarBackgroundColor = Color.White
+private val BottomSelectedColor = Color(0xFF181613)
+private val BottomUnselectedColor = Color(0xFF8E8E93)
 
 @Composable
 fun Homepage() {
     val pagerState = rememberPagerState(initialPage = 0, pageCount = { tabs.size })
     val scope = rememberCoroutineScope()
-    var selectedHomeSubTab by remember { mutableIntStateOf(0) } // 0 = Chatroom, 1 = Mine
+    var selectedHomeSubTab by remember { mutableIntStateOf(0) } // 0 = Explore, 1 = Me
     var showSearch by remember { mutableStateOf(false) }
     var leaderboardTab by remember { mutableStateOf<String?>(null) }
     var openedMeSubPage by remember { mutableStateOf<String?>(null) }
@@ -134,14 +217,9 @@ fun Homepage() {
         Box(
             modifier = Modifier
                 .fillMaxSize()
+                .background(PageBackgroundColor)
                 .padding(bottom = innerPadding.calculateBottomPadding())
         ) {
-            // Top background image at back (original height, no crop, bottom 5% fade)
-            TopBackgroundImageLayer(
-                modifier = Modifier.align(Alignment.TopCenter)
-            )
-
-            // Header + Page content overlapping directly on top of the top background image
             if (openedMeSubPage == "Settings") {
                 SettingsPage(onBack = { openedMeSubPage = null })
             } else if (openedMeSubPage == "Help & Feedback") {
@@ -174,9 +252,8 @@ fun Homepage() {
                             selectedSubTab = selectedHomeSubTab,
                             onLeaderboardTab = { leaderboardTab = it }
                         )
-                        1 -> DiscoverPage()
-                        2 -> MessagePage()
-                        3 -> MePage(
+                        1 -> MessagePage()
+                        2 -> MePage(
                             onSettingClick = { openedMeSubPage = "Settings" },
                             onHelpFeedbackClick = { openedMeSubPage = "Help & Feedback" }
                         )
@@ -188,48 +265,6 @@ fun Homepage() {
 }
 
 @Composable
-private fun TopBackgroundImageLayer(modifier: Modifier = Modifier) {
-    val context = LocalContext.current
-    val bgRequest = remember {
-        ImageRequest.Builder(context)
-            .data(TOP_BG_IMAGE_URL)
-            .crossfade(false)
-            .build()
-    }
-
-    Box(
-        modifier = modifier
-            .fillMaxWidth()
-            .wrapContentHeight()
-    ) {
-        // Original height, no crop
-        AsyncImage(
-            model = bgRequest,
-            contentDescription = null,
-            contentScale = ContentScale.FillWidth,
-            modifier = Modifier
-                .fillMaxWidth()
-                .wrapContentHeight()
-        )
-
-        // Same soft dim + fade treatment used by the Me page (no blue overlay).
-        Box(
-            modifier = Modifier
-                .matchParentSize()
-                .background(
-                    Brush.verticalGradient(
-                        0.0f to Color.Transparent,
-                        0.32f to PageBackgroundColor.copy(alpha = 0.14f),
-                        0.62f to PageBackgroundColor.copy(alpha = 0.58f),
-                        0.85f to PageBackgroundColor.copy(alpha = 0.90f),
-                        1.0f to PageBackgroundColor
-                    )
-                )
-        )
-    }
-}
-
-@Composable
 private fun CustomBottomNavBar(
     selectedIndex: Int,
     onSelect: (Int) -> Unit
@@ -237,7 +272,7 @@ private fun CustomBottomNavBar(
     Column(
         modifier = Modifier
             .fillMaxWidth()
-            .background(BottomBarBrush)
+            .background(BottomBarBackgroundColor)
             .navigationBarsPadding()
     ) {
         Row(
@@ -383,42 +418,55 @@ private fun HomeTopHeader(
     onSearchClick: () -> Unit,
     onCreateRoomClick: () -> Unit
 ) {
-    Row(
+    val meInteraction = remember { MutableInteractionSource() }
+    val exploreInteraction = remember { MutableInteractionSource() }
+
+    Box(
         modifier = Modifier
             .fillMaxWidth()
             .statusBarsPadding()
             .height(54.dp)
-            .padding(horizontal = 14.dp),
-        verticalAlignment = Alignment.CenterVertically,
-        horizontalArrangement = Arrangement.SpaceBetween
+            .padding(horizontal = 14.dp)
     ) {
+        // Left corner: House + Plus icon
+        HousePlusOutlineIconButton(
+            onClick = onCreateRoomClick,
+            modifier = Modifier.align(Alignment.CenterStart)
+        )
+
+        // Middle: Me, Explore text tabs
         Row(
+            modifier = Modifier.align(Alignment.Center),
             verticalAlignment = Alignment.CenterVertically,
-            horizontalArrangement = Arrangement.spacedBy(16.dp)
+            horizontalArrangement = Arrangement.spacedBy(20.dp)
         ) {
             Text(
-                text = "Chatroom",
-                fontSize = if (selectedSubTab == 0) 21.sp else 17.sp,
-                fontWeight = if (selectedSubTab == 0) FontWeight.ExtraBold else FontWeight.Medium,
-                color = if (selectedSubTab == 0) Color(0xFF181613) else Color(0xFF837D73),
-                modifier = Modifier.clickable { onSubTabSelect(0) }
-            )
-            Text(
-                text = "Mine",
-                fontSize = if (selectedSubTab == 1) 21.sp else 17.sp,
+                text = "Me",
+                fontSize = if (selectedSubTab == 1) 20.sp else 17.sp,
                 fontWeight = if (selectedSubTab == 1) FontWeight.ExtraBold else FontWeight.Medium,
                 color = if (selectedSubTab == 1) Color(0xFF181613) else Color(0xFF837D73),
-                modifier = Modifier.clickable { onSubTabSelect(1) }
+                modifier = Modifier.clickable(
+                    interactionSource = meInteraction,
+                    indication = null
+                ) { onSubTabSelect(1) }
+            )
+            Text(
+                text = "Explore",
+                fontSize = if (selectedSubTab == 0) 20.sp else 17.sp,
+                fontWeight = if (selectedSubTab == 0) FontWeight.ExtraBold else FontWeight.Medium,
+                color = if (selectedSubTab == 0) Color(0xFF181613) else Color(0xFF837D73),
+                modifier = Modifier.clickable(
+                    interactionSource = exploreInteraction,
+                    indication = null
+                ) { onSubTabSelect(0) }
             )
         }
 
-        Row(
-            verticalAlignment = Alignment.CenterVertically,
-            horizontalArrangement = Arrangement.spacedBy(10.dp)
-        ) {
-            GoldenSearchIconButton(onClick = onSearchClick)
-            GoldenHousePlusIconButton(onClick = onCreateRoomClick)
-        }
+        // Right corner: Search icon
+        SearchOutlineIconButton(
+            onClick = onSearchClick,
+            modifier = Modifier.align(Alignment.CenterEnd)
+        )
     }
 }
 
@@ -442,51 +490,40 @@ private fun SimpleTopHeader(title: String) {
 }
 
 @Composable
-private fun GoldenSearchIconButton(
+private fun SearchOutlineIconButton(
     onClick: () -> Unit,
+    modifier: Modifier = Modifier,
     size: Dp = 36.dp
 ) {
+    val interactionSource = remember { MutableInteractionSource() }
+
     Box(
-        modifier = Modifier
+        modifier = modifier
             .size(size)
-            .shadow(2.dp, CircleShape)
-            .clip(CircleShape)
-            .background(
-                Brush.verticalGradient(
-                    colors = listOf(
-                        Color(0xFFFFECB6),
-                        Color(0xFFE7AA44),
-                        Color(0xFFF6CB70)
-                    )
-                )
-            )
-            .border(1.2.dp, Color(0xFF9C7232), CircleShape)
-            .clickable(onClick = onClick),
+            .clickable(
+                interactionSource = interactionSource,
+                indication = null,
+                onClick = onClick
+            ),
         contentAlignment = Alignment.Center
     ) {
-        Canvas(modifier = Modifier.fillMaxSize()) {
+        Canvas(modifier = Modifier.size(24.dp)) {
             val w = this.size.width
             val h = this.size.height
+            val iconColor = Color(0xFF1F1F1F)
+            val stroke = w * 0.095f
 
-            drawCircle(
-                color = Color(0x66FFF8DC),
-                radius = w * 0.42f,
-                center = Offset(w * 0.5f, h * 0.5f),
-                style = Stroke(width = w * 0.04f)
-            )
-
-            val iconColor = Color(0xFF8B4B06)
             drawCircle(
                 color = iconColor,
-                radius = w * 0.185f,
-                center = Offset(w * 0.45f, h * 0.45f),
-                style = Stroke(width = w * 0.085f)
+                radius = w * 0.30f,
+                center = Offset(w * 0.44f, h * 0.44f),
+                style = Stroke(width = stroke)
             )
             drawLine(
                 color = iconColor,
-                start = Offset(w * 0.59f, h * 0.59f),
-                end = Offset(w * 0.73f, h * 0.73f),
-                strokeWidth = w * 0.095f,
+                start = Offset(w * 0.66f, h * 0.66f),
+                end = Offset(w * 0.87f, h * 0.87f),
+                strokeWidth = stroke,
                 cap = StrokeCap.Round
             )
         }
@@ -494,73 +531,77 @@ private fun GoldenSearchIconButton(
 }
 
 @Composable
-private fun GoldenHousePlusIconButton(
+private fun HousePlusOutlineIconButton(
     onClick: () -> Unit,
+    modifier: Modifier = Modifier,
     size: Dp = 36.dp
 ) {
+    val interactionSource = remember { MutableInteractionSource() }
+
     Box(
-        modifier = Modifier
+        modifier = modifier
             .size(size)
-            .shadow(2.dp, CircleShape)
-            .clip(CircleShape)
-            .background(
-                Brush.verticalGradient(
-                    colors = listOf(
-                        Color(0xFFFFECB6),
-                        Color(0xFFE5A53E),
-                        Color(0xFFF6CB72)
-                    )
-                )
-            )
-            .border(1.2.dp, Color(0xFF9C7232), CircleShape)
-            .clickable(onClick = onClick),
+            .clickable(
+                interactionSource = interactionSource,
+                indication = null,
+                onClick = onClick
+            ),
         contentAlignment = Alignment.Center
     ) {
-        Canvas(modifier = Modifier.fillMaxSize()) {
+        Canvas(modifier = Modifier.size(26.dp)) {
             val w = this.size.width
             val h = this.size.height
+            val iconColor = Color(0xFF1F1F1F)
+            val stroke = w * 0.092f
 
-            drawCircle(
-                color = Color(0x66FFF8DC),
-                radius = w * 0.42f,
-                center = Offset(w * 0.5f, h * 0.5f),
-                style = Stroke(width = w * 0.04f)
-            )
-
-            val housePath = Path().apply {
-                moveTo(w * 0.50f, h * 0.24f)
-                lineTo(w * 0.75f, h * 0.44f)
-                lineTo(w * 0.75f, h * 0.68f)
-                quadraticTo(w * 0.75f, h * 0.74f, w * 0.68f, h * 0.74f)
-                lineTo(w * 0.32f, h * 0.74f)
-                quadraticTo(w * 0.25f, h * 0.74f, w * 0.25f, h * 0.68f)
-                lineTo(w * 0.25f, h * 0.44f)
-                close()
+            // Roof chevron with rounded peak & rounded caps
+            val roofPath = Path().apply {
+                moveTo(w * 0.12f, h * 0.44f)
+                lineTo(w * 0.46f, h * 0.17f)
+                quadraticTo(w * 0.50f, h * 0.14f, w * 0.54f, h * 0.17f)
+                lineTo(w * 0.88f, h * 0.44f)
             }
-
             drawPath(
-                path = housePath,
-                brush = Brush.verticalGradient(
-                    colors = listOf(
-                        Color(0xFF8C4403),
-                        Color(0xFFC26D0A)
-                    )
+                path = roofPath,
+                color = iconColor,
+                style = Stroke(
+                    width = stroke,
+                    cap = StrokeCap.Round,
+                    join = StrokeJoin.Round
                 )
             )
 
-            val plusColor = Color(0xFFFFF8E1)
-            val stroke = w * 0.075f
+            // Separate rounded-bottom U-shaped house body
+            val bodyPath = Path().apply {
+                moveTo(w * 0.21f, h * 0.54f)
+                lineTo(w * 0.21f, h * 0.71f)
+                quadraticTo(w * 0.21f, h * 0.86f, w * 0.36f, h * 0.86f)
+                lineTo(w * 0.64f, h * 0.86f)
+                quadraticTo(w * 0.79f, h * 0.86f, w * 0.79f, h * 0.71f)
+                lineTo(w * 0.79f, h * 0.54f)
+            }
+            drawPath(
+                path = bodyPath,
+                color = iconColor,
+                style = Stroke(
+                    width = stroke,
+                    cap = StrokeCap.Round,
+                    join = StrokeJoin.Round
+                )
+            )
+
+            // Center plus sign inside house
             drawLine(
-                color = plusColor,
-                start = Offset(w * 0.50f, h * 0.44f),
-                end = Offset(w * 0.50f, h * 0.64f),
+                color = iconColor,
+                start = Offset(w * 0.50f, h * 0.43f),
+                end = Offset(w * 0.50f, h * 0.71f),
                 strokeWidth = stroke,
                 cap = StrokeCap.Round
             )
             drawLine(
-                color = plusColor,
-                start = Offset(w * 0.40f, h * 0.54f),
-                end = Offset(w * 0.60f, h * 0.54f),
+                color = iconColor,
+                start = Offset(w * 0.36f, h * 0.57f),
+                end = Offset(w * 0.64f, h * 0.57f),
                 strokeWidth = stroke,
                 cap = StrokeCap.Round
             )
@@ -578,12 +619,15 @@ private fun HomeContent(
         return
     }
 
+    var selectedCountryIndex by remember { mutableIntStateOf(0) }
+    val selectedCountryCode = countryTabs[selectedCountryIndex].code
+
     Column(
         modifier = Modifier
             .fillMaxSize()
             .verticalScroll(rememberScrollState())
             .padding(horizontal = 12.dp, vertical = 4.dp),
-        verticalArrangement = Arrangement.spacedBy(6.dp)
+        verticalArrangement = Arrangement.spacedBy(8.dp)
     ) {
         ImagePromoBanner(onClick = { /* TODO: Banner action */ })
 
@@ -593,36 +637,398 @@ private fun HomeContent(
             verticalAlignment = Alignment.Top
         ) {
             RankingImageCard(
-                title = "Rich",
+                contentDescription = "Rich",
                 imageUrl = RICH_CARD_IMAGE_URL,
                 modifier = Modifier.weight(1f),
                 onClick = { onLeaderboardTab("rich") }
             )
 
             RankingImageCard(
-                title = "Charm",
+                contentDescription = "Charm",
                 imageUrl = CHARM_CARD_IMAGE_URL,
                 modifier = Modifier.weight(1f),
                 onClick = { onLeaderboardTab("charm") }
             )
 
             RankingImageCard(
-                title = "Room",
+                contentDescription = "Room",
                 imageUrl = ROOM_CARD_IMAGE_URL,
                 modifier = Modifier.weight(1f),
                 onClick = { onLeaderboardTab("room") }
             )
         }
 
-        AsyncImage(
-            model = "${BASE_ICON_URL}public/IMG_20261213_215302.png",
-            contentDescription = null,
-            contentScale = ContentScale.Fit,
-            modifier = Modifier
-                .width(55.dp)
-                .height(26.dp)
-                .padding(top = 2.dp)
+        // Slide-scroll Country Pills (turns yellow on click)
+        CountryPillTabsRow(
+            countries = countryTabs,
+            selectedIndex = selectedCountryIndex,
+            onSelect = { selectedCountryIndex = it }
         )
+
+        // Long horizontal Room Cards
+        Column(
+            modifier = Modifier.fillMaxWidth(),
+            verticalArrangement = Arrangement.spacedBy(10.dp)
+        ) {
+            sampleRooms.forEach { room ->
+                RoomListCard(
+                    room = room.copy(countryCode = selectedCountryCode),
+                    onClick = { /* TODO: Open room */ }
+                )
+            }
+        }
+
+        Spacer(modifier = Modifier.height(10.dp))
+    }
+}
+
+@Composable
+private fun CountryPillTabsRow(
+    countries: List<CountryTab>,
+    selectedIndex: Int,
+    onSelect: (Int) -> Unit
+) {
+    val scrollState = rememberScrollState()
+
+    Row(
+        modifier = Modifier
+            .fillMaxWidth()
+            .horizontalScroll(scrollState)
+            .padding(vertical = 4.dp),
+        horizontalArrangement = Arrangement.spacedBy(8.dp),
+        verticalAlignment = Alignment.CenterVertically
+    ) {
+        countries.forEachIndexed { index, country ->
+            val selected = index == selectedIndex
+            val interactionSource = remember { MutableInteractionSource() }
+            val shape = RoundedCornerShape(50)
+
+            Row(
+                modifier = Modifier
+                    .clip(shape)
+                    .background(
+                        if (selected) Color(0xFFFFD84D) else Color(0xFFF3F4F6)
+                    )
+                    .border(
+                        width = if (selected) 1.5.dp else 1.dp,
+                        color = if (selected) Color(0xFFF0B400) else Color(0xFFE8EAEE),
+                        shape = shape
+                    )
+                    .clickable(
+                        interactionSource = interactionSource,
+                        indication = null
+                    ) { onSelect(index) }
+                    .padding(horizontal = 13.dp, vertical = 7.dp),
+                verticalAlignment = Alignment.CenterVertically,
+                horizontalArrangement = Arrangement.spacedBy(6.dp)
+            ) {
+                CountryFlagIcon(
+                    countryCode = country.code,
+                    width = 20.dp,
+                    height = 14.dp
+                )
+                Text(
+                    text = country.name,
+                    fontSize = 13.sp,
+                    fontWeight = if (selected) FontWeight.Bold else FontWeight.Medium,
+                    color = if (selected) Color(0xFF181613) else Color(0xFF6B707A),
+                    maxLines = 1
+                )
+            }
+        }
+    }
+}
+
+@Composable
+private fun RoomListCard(
+    room: HomeRoomItem,
+    onClick: () -> Unit
+) {
+    val shape = RoundedCornerShape(14.dp)
+
+    Row(
+        modifier = Modifier
+            .fillMaxWidth()
+            .shadow(
+                elevation = 2.dp,
+                shape = shape,
+                ambientColor = Color(0x14000000),
+                spotColor = Color(0x14000000)
+            )
+            .clip(shape)
+            .background(Color.White)
+            .border(0.8.dp, Color(0xFFECEEF2), shape)
+            .clickable(onClick = onClick)
+            .padding(10.dp),
+        verticalAlignment = Alignment.CenterVertically
+    ) {
+        // Left square room cover
+        Box(
+            modifier = Modifier
+                .size(80.dp)
+                .clip(RoundedCornerShape(12.dp))
+                .background(Brush.linearGradient(room.coverColors)),
+            contentAlignment = Alignment.Center
+        ) {
+            if (!room.coverUrl.isNullOrBlank()) {
+                AsyncImage(
+                    model = room.coverUrl,
+                    contentDescription = room.title,
+                    contentScale = ContentScale.Crop,
+                    modifier = Modifier.fillMaxSize()
+                )
+            } else {
+                Text(
+                    text = room.title.take(2).uppercase(),
+                    fontSize = 22.sp,
+                    fontWeight = FontWeight.ExtraBold,
+                    color = Color.White.copy(alpha = 0.9f)
+                )
+            }
+        }
+
+        Spacer(modifier = Modifier.width(12.dp))
+
+        // Middle details: Title, Tag + Flag + Badge, Subtitle
+        Column(
+            modifier = Modifier.weight(1f),
+            verticalArrangement = Arrangement.spacedBy(6.dp)
+        ) {
+            Text(
+                text = room.title,
+                fontSize = 15.sp,
+                fontWeight = FontWeight.Bold,
+                color = Color(0xFF1A1A1A),
+                maxLines = 1,
+                overflow = TextOverflow.Ellipsis
+            )
+
+            Row(
+                verticalAlignment = Alignment.CenterVertically,
+                horizontalArrangement = Arrangement.spacedBy(6.dp)
+            ) {
+                // Chat tag pill
+                Box(
+                    modifier = Modifier
+                        .clip(RoundedCornerShape(5.dp))
+                        .background(Color(0xFFFFD260))
+                        .padding(horizontal = 7.dp, vertical = 2.dp),
+                    contentAlignment = Alignment.Center
+                ) {
+                    Text(
+                        text = room.tag,
+                        fontSize = 10.sp,
+                        fontWeight = FontWeight.Bold,
+                        color = Color.White,
+                        maxLines = 1
+                    )
+                }
+
+                // Country flag
+                CountryFlagIcon(
+                    countryCode = room.countryCode,
+                    width = 21.dp,
+                    height = 14.dp
+                )
+
+                // Room agency / badge pill
+                if (!room.badgeText.isNullOrBlank()) {
+                    Row(
+                        modifier = Modifier
+                            .clip(RoundedCornerShape(50))
+                            .background(room.badgeColor)
+                            .padding(horizontal = 7.dp, vertical = 2.dp),
+                        verticalAlignment = Alignment.CenterVertically,
+                        horizontalArrangement = Arrangement.spacedBy(3.dp)
+                    ) {
+                        Box(
+                            modifier = Modifier
+                                .size(6.dp)
+                                .clip(CircleShape)
+                                .background(Color.White.copy(alpha = 0.9f))
+                        )
+                        Text(
+                            text = room.badgeText,
+                            fontSize = 10.sp,
+                            fontWeight = FontWeight.SemiBold,
+                            color = Color.White,
+                            maxLines = 1,
+                            overflow = TextOverflow.Ellipsis
+                        )
+                    }
+                }
+            }
+
+            Text(
+                text = room.subtitle,
+                fontSize = 13.sp,
+                fontWeight = FontWeight.Normal,
+                color = Color(0xFF7A7F88),
+                maxLines = 1,
+                overflow = TextOverflow.Ellipsis
+            )
+        }
+
+        Spacer(modifier = Modifier.width(8.dp))
+
+        // Right online count + audio bars
+        Row(
+            verticalAlignment = Alignment.CenterVertically,
+            horizontalArrangement = Arrangement.spacedBy(5.dp)
+        ) {
+            Text(
+                text = room.onlineCount.toString(),
+                fontSize = 13.sp,
+                fontWeight = FontWeight.Medium,
+                color = Color(0xFF3E424A),
+                maxLines = 1
+            )
+            AudioWaveIcon(
+                color = Color(0xFF39C5C8),
+                modifier = Modifier.size(width = 14.dp, height = 13.dp)
+            )
+        }
+    }
+}
+
+@Composable
+private fun AudioWaveIcon(
+    color: Color,
+    modifier: Modifier = Modifier
+) {
+    Canvas(modifier = modifier) {
+        val barWidth = size.width * 0.22f
+        val radius = CornerRadius(barWidth / 2f, barWidth / 2f)
+
+        val h1 = size.height * 0.55f
+        val h2 = size.height * 0.95f
+        val h3 = size.height * 0.65f
+
+        drawRoundRect(
+            color = color,
+            topLeft = Offset(0f, size.height - h1),
+            size = Size(barWidth, h1),
+            cornerRadius = radius
+        )
+        drawRoundRect(
+            color = color,
+            topLeft = Offset((size.width - barWidth) / 2f, size.height - h2),
+            size = Size(barWidth, h2),
+            cornerRadius = radius
+        )
+        drawRoundRect(
+            color = color,
+            topLeft = Offset(size.width - barWidth, size.height - h3),
+            size = Size(barWidth, h3),
+            cornerRadius = radius
+        )
+    }
+}
+
+@Composable
+private fun CountryFlagIcon(
+    countryCode: String,
+    width: Dp,
+    height: Dp
+) {
+    Canvas(
+        modifier = Modifier
+            .size(width = width, height = height)
+            .clip(RoundedCornerShape(2.5.dp))
+            .border(0.4.dp, Color(0x22000000), RoundedCornerShape(2.5.dp))
+    ) {
+        val w = size.width
+        val h = size.height
+
+        when (countryCode) {
+            "IN" -> {
+                drawRect(Color(0xFFFF9933), Offset(0f, 0f), Size(w, h / 3f))
+                drawRect(Color.White, Offset(0f, h / 3f), Size(w, h / 3f))
+                drawRect(Color(0xFF138808), Offset(0f, h * 2f / 3f), Size(w, h / 3f))
+                drawCircle(
+                    color = Color(0xFF000080),
+                    radius = h * 0.13f,
+                    center = Offset(w / 2f, h / 2f),
+                    style = Stroke(width = h * 0.055f)
+                )
+            }
+            "PK" -> {
+                drawRect(Color.White, Offset(0f, 0f), Size(w * 0.28f, h))
+                drawRect(Color(0xFF01411C), Offset(w * 0.28f, 0f), Size(w * 0.72f, h))
+                drawCircle(Color.White, radius = h * 0.22f, center = Offset(w * 0.62f, h * 0.50f))
+                drawCircle(Color(0xFF01411C), radius = h * 0.18f, center = Offset(w * 0.66f, h * 0.47f))
+            }
+            "BD" -> {
+                drawRect(Color(0xFF006A4E), Offset(0f, 0f), Size(w, h))
+                drawCircle(Color(0xFFF42A41), radius = h * 0.28f, center = Offset(w * 0.45f, h * 0.50f))
+            }
+            "NP" -> {
+                drawRect(Color.White, Offset(0f, 0f), Size(w, h))
+                val pennant = Path().apply {
+                    moveTo(w * 0.15f, h * 0.08f)
+                    lineTo(w * 0.78f, h * 0.45f)
+                    lineTo(w * 0.42f, h * 0.48f)
+                    lineTo(w * 0.85f, h * 0.92f)
+                    lineTo(w * 0.15f, h * 0.92f)
+                    close()
+                }
+                drawPath(pennant, color = Color(0xFFDC143C))
+                drawPath(pennant, color = Color(0xFF003893), style = Stroke(width = h * 0.07f))
+                drawCircle(Color.White, radius = h * 0.08f, center = Offset(w * 0.34f, h * 0.74f))
+            }
+            "AE" -> {
+                drawRect(Color(0xFF00732F), Offset(w * 0.26f, 0f), Size(w * 0.74f, h / 3f))
+                drawRect(Color.White, Offset(w * 0.26f, h / 3f), Size(w * 0.74f, h / 3f))
+                drawRect(Color.Black, Offset(w * 0.26f, h * 2f / 3f), Size(w * 0.74f, h / 3f))
+                drawRect(Color(0xFFFF0000), Offset(0f, 0f), Size(w * 0.26f, h))
+            }
+            "SA" -> {
+                drawRect(Color(0xFF006C35), Offset(0f, 0f), Size(w, h))
+                drawLine(
+                    color = Color.White,
+                    start = Offset(w * 0.22f, h * 0.42f),
+                    end = Offset(w * 0.78f, h * 0.42f),
+                    strokeWidth = h * 0.12f,
+                    cap = StrokeCap.Round
+                )
+                drawLine(
+                    color = Color.White,
+                    start = Offset(w * 0.26f, h * 0.66f),
+                    end = Offset(w * 0.74f, h * 0.66f),
+                    strokeWidth = h * 0.07f,
+                    cap = StrokeCap.Round
+                )
+            }
+            "ID" -> {
+                drawRect(Color(0xFFCE1126), Offset(0f, 0f), Size(w, h / 2f))
+                drawRect(Color.White, Offset(0f, h / 2f), Size(w, h / 2f))
+            }
+            "US" -> {
+                val stripeH = h / 7f
+                for (i in 0 until 7) {
+                    drawRect(
+                        color = if (i % 2 == 0) Color(0xFFB22234) else Color.White,
+                        topLeft = Offset(0f, i * stripeH),
+                        size = Size(w, stripeH)
+                    )
+                }
+                drawRect(Color(0xFF3C3B6E), Offset(0f, 0f), Size(w * 0.44f, h * 0.56f))
+            }
+            "GB" -> {
+                drawRect(Color(0xFF012169), Offset(0f, 0f), Size(w, h))
+                drawLine(Color.White, Offset(0f, 0f), Offset(w, h), strokeWidth = h * 0.20f)
+                drawLine(Color.White, Offset(w, 0f), Offset(0f, h), strokeWidth = h * 0.20f)
+                drawLine(Color(0xFFC8102E), Offset(0f, 0f), Offset(w, h), strokeWidth = h * 0.09f)
+                drawLine(Color(0xFFC8102E), Offset(w, 0f), Offset(0f, h), strokeWidth = h * 0.09f)
+                drawRect(Color.White, Offset(w * 0.40f, 0f), Size(w * 0.20f, h))
+                drawRect(Color.White, Offset(0f, h * 0.36f), Size(w, h * 0.28f))
+                drawRect(Color(0xFFC8102E), Offset(w * 0.44f, 0f), Size(w * 0.12f, h))
+                drawRect(Color(0xFFC8102E), Offset(0f, h * 0.42f), Size(w, h * 0.16f))
+            }
+            else -> {
+                drawRect(Color(0xFFE0E0E0), Offset(0f, 0f), Size(w, h))
+            }
+        }
     }
 }
 
@@ -684,7 +1090,7 @@ private fun ImagePromoBanner(onClick: () -> Unit) {
 
 @Composable
 private fun RankingImageCard(
-    title: String,
+    contentDescription: String,
     imageUrl: String,
     modifier: Modifier = Modifier,
     onClick: () -> Unit
@@ -705,28 +1111,11 @@ private fun RankingImageCard(
         // Original height & aspect ratio, no stretching or cropping
         AsyncImage(
             model = imageRequest,
-            contentDescription = title,
+            contentDescription = contentDescription,
             contentScale = ContentScale.FillWidth,
             modifier = Modifier
                 .fillMaxWidth()
                 .wrapContentHeight()
-        )
-
-        Text(
-            text = title,
-            fontSize = 13.sp,
-            fontWeight = FontWeight.ExtraBold,
-            color = Color.White,
-            style = TextStyle(
-                shadow = Shadow(
-                    color = Color.Black.copy(alpha = 0.55f),
-                    offset = Offset(0f, 1.5f),
-                    blurRadius = 4f
-                )
-            ),
-            modifier = Modifier
-                .align(Alignment.TopCenter)
-                .padding(top = 6.dp)
         )
     }
 }
