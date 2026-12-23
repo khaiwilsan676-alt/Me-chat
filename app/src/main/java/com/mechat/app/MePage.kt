@@ -70,9 +70,9 @@ private const val BAG_ICON_URL =
 private val MePageBackground = Color(0xFFF2F3F5)
 private val MeTopPastelBrush = Brush.horizontalGradient(
     colorStops = arrayOf(
-        0.0f to Color(0xFF91DDB3),
-        0.48f to Color(0xFFDCE6E0),
-        1.0f to Color(0xFFC5A3DC)
+        0.0f to Color(0xFF70C894),
+        0.48f to Color(0xFFC6D2CA),
+        1.0f to Color(0xFFA982C6)
     )
 )
 private val MeTopPastelBrushFade = Brush.verticalGradient(
