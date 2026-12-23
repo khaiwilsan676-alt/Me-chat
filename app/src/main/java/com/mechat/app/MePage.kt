@@ -67,12 +67,19 @@ private const val DRESS_ICON_URL =
 private const val BAG_ICON_URL =
     "${ME_BASE_URL}public/IMG_20261223_210253.png"
 
-private val MePageBackground = Color(0xFFF6F6F8)
-private val MeTopYellowBlendBrush = Brush.verticalGradient(
+private val MePageBackground = Color(0xFFF2F3F5)
+private val MeTopYellowBlendBrush = Brush.horizontalGradient(
     colorStops = arrayOf(
-        0.0f to Color(0xFFFFDE59),
-        0.45f to Color(0xFFFFEB99),
-        0.78f to Color(0xFFF7F2DC),
+        0.0f to Color(0xFFC5F7DB),
+        0.48f to Color(0xFFF3F8F6),
+        1.0f to Color(0xFFE7CCFF)
+    )
+)
+private val MeTopYellowBlendBrushFade = Brush.verticalGradient(
+    colorStops = arrayOf(
+        0.0f to Color.Transparent,
+        0.45f to MePageBackground.copy(alpha = 0.28f),
+        0.78f to MePageBackground.copy(alpha = 0.78f),
         1.0f to MePageBackground
     )
 )
@@ -121,6 +128,7 @@ fun MePage(
                 .fillMaxWidth()
                 .align(Alignment.TopCenter)
                 .background(MeTopYellowBlendBrush)
+                .background(MeTopYellowBlendBrushFade)
                 .statusBarsPadding()
                 .height(60.dp)
         )
