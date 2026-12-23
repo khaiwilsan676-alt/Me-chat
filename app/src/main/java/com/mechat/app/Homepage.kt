@@ -114,7 +114,7 @@ private data class MainTab(
 )
 
 private val tabs = listOf(
-    MainTab("Chat", "${BASE_ICON_URL}public/IMG_20261223_210754.png"),
+    MainTab("Home", "${BASE_ICON_URL}public/IMG_20261223_210754.png"),
     MainTab("Message", "${BASE_ICON_URL}public/IMG_20261223_210732.png"),
     MainTab("Me", "${BASE_ICON_URL}public/IMG_20261223_210706.png")
 )
@@ -275,6 +275,7 @@ fun Homepage() {
     var leaderboardTab by remember { mutableStateOf<String?>(null) }
     var openedMeSubPage by remember { mutableStateOf<String?>(null) }
     var openedRoom by remember { mutableStateOf<HomeRoomItem?>(null) }
+    var openedMeMenu by remember { mutableStateOf<String?>(null) }
 
     Scaffold(
         containerColor = PageBackgroundColor
@@ -284,7 +285,19 @@ fun Homepage() {
                 .fillMaxSize()
                 .background(PageBackgroundColor)
         ) {
-            if (openedMeSubPage == "Settings") {
+            if (openedMeMenu == "Wallet") {
+                WalletPage(onBack = { openedMeMenu = null })
+            } else if (openedMeMenu == "Level") {
+                LevelPage(onBack = { openedMeMenu = null })
+            } else if (openedMeMenu == "Medal") {
+                MedalPage(onBack = { openedMeMenu = null })
+            } else if (openedMeMenu == "Dress") {
+                DressPage(onBack = { openedMeMenu = null })
+            } else if (openedMeMenu == "Bag") {
+                BagPage(onBack = { openedMeMenu = null })
+            } else if (openedMeMenu == "Language") {
+                LanguagePage(onBack = { openedMeMenu = null })
+            } else if (openedMeSubPage == "Settings") {
                 SettingsPage(onBack = { openedMeSubPage = null })
             } else if (openedMeSubPage == "Help & Feedback") {
                 HelpFeedbackPage(onBack = { openedMeSubPage = null })
@@ -343,6 +356,12 @@ fun Homepage() {
                             )
                             1 -> MessagePage()
                             2 -> MePage(
+                                onWalletClick = { openedMeMenu = "Wallet" },
+                                onLevelClick = { openedMeMenu = "Level" },
+                                onMedalClick = { openedMeMenu = "Medal" },
+                                onDressClick = { openedMeMenu = "Dress" },
+                                onBagClick = { openedMeMenu = "Bag" },
+                                onLanguageClick = { openedMeMenu = "Language" },
                                 onSettingClick = { openedMeSubPage = "Settings" },
                                 onHelpFeedbackClick = { openedMeSubPage = "Help & Feedback" }
                             )
