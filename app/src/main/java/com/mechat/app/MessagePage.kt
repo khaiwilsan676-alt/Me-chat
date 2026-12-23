@@ -45,14 +45,14 @@ import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 
 private val MessagePageBackground = Color(0xFFF2F3F5)
-private val MessageTopYellowBlendBrush = Brush.horizontalGradient(
+private val MessageTopPastelBrush = Brush.horizontalGradient(
     colorStops = arrayOf(
-        0.0f to Color(0xFFC5F7DB),
-        0.48f to Color(0xFFF3F8F6),
-        1.0f to Color(0xFFE7CCFF)
+        0.0f to Color(0xFFB1EBCB),
+        0.48f to Color(0xFFE9F0EC),
+        1.0f to Color(0xFFD9BCEB)
     )
 )
-private val MessageTopYellowBlendBrushFade = Brush.verticalGradient(
+private val MessageTopPastelBrushFade = Brush.verticalGradient(
     colorStops = arrayOf(
         0.0f to Color.Transparent,
         0.45f to MessagePageBackground.copy(alpha = 0.28f),
@@ -94,8 +94,8 @@ fun MessagePage(
             modifier = Modifier
                 .fillMaxWidth()
                 .align(Alignment.TopCenter)
-                .background(MessageTopYellowBlendBrush)
-                .background(MessageTopYellowBlendBrushFade)
+                .background(MessageTopPastelBrush)
+                .background(MessageTopPastelBrushFade)
                 .statusBarsPadding()
                 .height(60.dp)
         )
