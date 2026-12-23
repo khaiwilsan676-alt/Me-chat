@@ -1067,103 +1067,59 @@ private fun SquareRoomCard(
                 )
         )
 
-        // Top-left Flag & Tag pill
+        // Top-right music / online indicator
         Row(
             modifier = Modifier
-                .align(Alignment.TopStart)
+                .align(Alignment.TopEnd)
                 .padding(if (isCompact) 6.dp else 8.dp)
                 .clip(RoundedCornerShape(50))
                 .background(Color.Black.copy(alpha = 0.35f))
                 .padding(
-                    horizontal = if (isCompact) 5.dp else 7.dp,
-                    vertical = if (isCompact) 2.5.dp else 3.dp
+                    horizontal = if (isCompact) 6.dp else 8.dp,
+                    vertical = if (isCompact) 3.dp else 4.dp
                 ),
             verticalAlignment = Alignment.CenterVertically,
             horizontalArrangement = Arrangement.spacedBy(4.dp)
         ) {
-            CountryFlagIcon(
-                countryCode = room.countryCode,
-                width = if (isCompact) 14.dp else 17.dp,
-                height = if (isCompact) 10.dp else 12.dp
-            )
-            if (!isCompact) {
-                Text(
-                    text = room.tag,
-                    fontSize = if (isLarge) 10.5.sp else 9.5.sp,
-                    fontWeight = FontWeight.SemiBold,
-                    color = Color.White,
-                    maxLines = 1
+            AudioWaveIcon(
+                color = Color.White,
+                modifier = Modifier.size(
+                    width = if (isCompact) 10.dp else 12.dp,
+                    height = if (isCompact) 9.dp else 11.dp
                 )
-            }
+            )
+            Text(
+                text = room.onlineCount.toString(),
+                fontSize = when {
+                    isLarge -> 12.sp
+                    isCompact -> 10.sp
+                    else -> 11.sp
+                },
+                fontWeight = FontWeight.SemiBold,
+                color = Color.White,
+                maxLines = 1
+            )
         }
 
-        // Bottom Room Title, ID & Online Count
-        Column(
+        // Room name only, bottom-left
+        Text(
+            text = room.title,
             modifier = Modifier
-                .fillMaxWidth()
                 .align(Alignment.BottomStart)
                 .padding(
                     horizontal = if (isCompact) 6.dp else 9.dp,
                     vertical = if (isCompact) 6.dp else 8.dp
                 ),
-            verticalArrangement = Arrangement.spacedBy(if (isCompact) 2.dp else 4.dp)
-        ) {
-            Text(
-                text = room.title,
-                fontSize = when {
-                    isLarge -> 15.5.sp
-                    isCompact -> 11.5.sp
-                    else -> 13.5.sp
-                },
-                fontWeight = FontWeight.Bold,
-                color = Color.White,
-                maxLines = 1,
-                overflow = TextOverflow.Ellipsis
-            )
-
-            Row(
-                modifier = Modifier.fillMaxWidth(),
-                verticalAlignment = Alignment.CenterVertically,
-                horizontalArrangement = Arrangement.SpaceBetween
-            ) {
-                if (!isCompact) {
-                    Text(
-                        text = "ID: ${room.roomNo}",
-                        fontSize = if (isLarge) 11.5.sp else 10.sp,
-                        fontWeight = FontWeight.Medium,
-                        color = Color.White.copy(alpha = 0.88f),
-                        maxLines = 1,
-                        overflow = TextOverflow.Ellipsis,
-                        modifier = Modifier.weight(1f)
-                    )
-                    Spacer(modifier = Modifier.width(4.dp))
-                }
-
-                Row(
-                    verticalAlignment = Alignment.CenterVertically,
-                    horizontalArrangement = Arrangement.spacedBy(4.dp)
-                ) {
-                    AudioWaveIcon(
-                        color = Color.White,
-                        modifier = Modifier.size(
-                            width = if (isCompact) 10.dp else 12.dp,
-                            height = if (isCompact) 9.dp else 11.dp
-                        )
-                    )
-                    Text(
-                        text = room.onlineCount.toString(),
-                        fontSize = when {
-                            isLarge -> 12.sp
-                            isCompact -> 10.sp
-                            else -> 11.sp
-                        },
-                        fontWeight = FontWeight.SemiBold,
-                        color = Color.White,
-                        maxLines = 1
-                    )
-                }
-            }
-        }
+            fontSize = when {
+                isLarge -> 15.5.sp
+                isCompact -> 11.5.sp
+                else -> 13.5.sp
+            },
+            fontWeight = FontWeight.Bold,
+            color = Color.White,
+            maxLines = 1,
+            overflow = TextOverflow.Ellipsis
+        )
     }
 }
 
