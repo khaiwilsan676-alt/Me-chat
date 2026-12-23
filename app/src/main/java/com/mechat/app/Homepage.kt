@@ -244,7 +244,7 @@ fun Homepage() {
                             .align(Alignment.TopCenter)
                             .background(TopYellowGreyBlendBrush)
                             .statusBarsPadding()
-                            .height(30.dp)
+                            .height(60.dp)
                     )
                 }
 

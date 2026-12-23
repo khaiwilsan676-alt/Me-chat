@@ -122,7 +122,7 @@ fun MePage(
                 .align(Alignment.TopCenter)
                 .background(MeTopYellowBlendBrush)
                 .statusBarsPadding()
-                .height(30.dp)
+                .height(60.dp)
         )
 
         Column(
