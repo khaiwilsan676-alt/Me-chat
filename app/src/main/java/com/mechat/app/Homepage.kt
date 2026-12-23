@@ -15,9 +15,11 @@ import androidx.compose.foundation.horizontalScroll
 import androidx.compose.foundation.interaction.MutableInteractionSource
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
+import androidx.compose.foundation.layout.BoxWithConstraints
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.Spacer
+import androidx.compose.foundation.layout.aspectRatio
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
@@ -88,13 +90,20 @@ private const val CHARM_CARD_IMAGE_URL =
 private const val ROOM_CARD_IMAGE_URL =
     "${BASE_ICON_URL}public/IMG_20261223_205842.png"
 
-// Grey page background + Top 30dp Yellow mixing smoothly into Grey
+// Grey page background + 1st image jaisa pastel top gradient (mint green -> soft white -> lavender pink) fading into Grey
 private val PageBackgroundColor = Color(0xFFF2F3F5)
-private val TopYellowGreyBlendBrush = Brush.verticalGradient(
+private val TopPastelHorizontalBrush = Brush.horizontalGradient(
     colorStops = arrayOf(
-        0.0f to Color(0xFFFFDE59),
-        0.45f to Color(0xFFFFEB99),
-        0.78f to Color(0xFFF7F2DC),
+        0.0f to Color(0xFFC5F7DB),
+        0.48f to Color(0xFFF3F8F6),
+        1.0f to Color(0xFFE7CCFF)
+    )
+)
+private val TopPastelVerticalFadeBrush = Brush.verticalGradient(
+    colorStops = arrayOf(
+        0.0f to Color.Transparent,
+        0.45f to PageBackgroundColor.copy(alpha = 0.28f),
+        0.78f to PageBackgroundColor.copy(alpha = 0.78f),
         1.0f to PageBackgroundColor
     )
 )
@@ -129,6 +138,7 @@ private val countryTabs = listOf(
 
 private data class HomeRoomItem(
     val id: String,
+    val roomNo: String,
     val title: String,
     val tag: String,
     val countryCode: String,
@@ -143,6 +153,7 @@ private data class HomeRoomItem(
 private val sampleRooms = listOf(
     HomeRoomItem(
         id = "room_1",
+        roomNo = "10102297",
         title = "up78khan Royal Room",
         tag = "Chat",
         countryCode = "IN",
@@ -150,10 +161,12 @@ private val sampleRooms = listOf(
         badgeColor = Color(0xFF6BA68A),
         subtitle = "Apni be-izzati par muskurao...",
         onlineCount = 9593,
+        coverUrl = "https://picsum.photos/seed/mechat_room_1/600/600",
         coverColors = listOf(Color(0xFF3E4C59), Color(0xFF1F2933))
     ),
     HomeRoomItem(
         id = "room_2",
+        roomNo = "1052811",
         title = "SHIVA AGENCY",
         tag = "Chat",
         countryCode = "IN",
@@ -161,10 +174,12 @@ private val sampleRooms = listOf(
         badgeColor = Color(0xFFF3B83A),
         subtitle = "Top gifting & recharge lounge",
         onlineCount = 9190,
+        coverUrl = "https://picsum.photos/seed/mechat_room_2/600/600",
         coverColors = listOf(Color(0xFF2B1B17), Color(0xFF8B5E1A))
     ),
     HomeRoomItem(
         id = "room_3",
+        roomNo = "1052842",
         title = "shreya_Official",
         tag = "Chat",
         countryCode = "IN",
@@ -172,10 +187,12 @@ private val sampleRooms = listOf(
         badgeColor = Color(0xFF6BA68A),
         subtitle = "WELCOME TO MY ROOM...",
         onlineCount = 7895,
+        coverUrl = "https://picsum.photos/seed/mechat_room_3/600/600",
         coverColors = listOf(Color(0xFF6A3E52), Color(0xFF2E1A24))
     ),
     HomeRoomItem(
         id = "room_4",
+        roomNo = "1088412",
         title = "Midnight Chill Zone",
         tag = "Chat",
         countryCode = "IN",
@@ -183,10 +200,12 @@ private val sampleRooms = listOf(
         badgeColor = Color(0xFF6BA68A),
         subtitle = "Non-stop music & fun vibes",
         onlineCount = 7562,
+        coverUrl = "https://picsum.photos/seed/mechat_room_4/600/600",
         coverColors = listOf(Color(0xFF2B4C7E), Color(0xFF162447))
     ),
     HomeRoomItem(
         id = "room_5",
+        roomNo = "1093204",
         title = "DARK KNIGHT",
         tag = "Chat",
         countryCode = "IN",
@@ -194,7 +213,47 @@ private val sampleRooms = listOf(
         badgeColor = Color(0xFFF3B83A),
         subtitle = "My silence is my attitude,...",
         onlineCount = 6839,
+        coverUrl = "https://picsum.photos/seed/mechat_room_5/600/600",
         coverColors = listOf(Color(0xFF232526), Color(0xFF414345))
+    ),
+    HomeRoomItem(
+        id = "room_6",
+        roomNo = "1104521",
+        title = "Royal Music Club",
+        tag = "Chat",
+        countryCode = "IN",
+        badgeText = "VIP",
+        badgeColor = Color(0xFF6BA68A),
+        subtitle = "Singing, shayari & party vibes",
+        onlineCount = 5420,
+        coverUrl = "https://picsum.photos/seed/mechat_room_6/600/600",
+        coverColors = listOf(Color(0xFF4B2C5E), Color(0xFF1E132B))
+    ),
+    HomeRoomItem(
+        id = "room_7",
+        roomNo = "1120987",
+        title = "Desi Adda Live",
+        tag = "Chat",
+        countryCode = "IN",
+        badgeText = "Adda",
+        badgeColor = Color(0xFFF3B83A),
+        subtitle = "Full masti & dosti room",
+        onlineCount = 4815,
+        coverUrl = "https://picsum.photos/seed/mechat_room_7/600/600",
+        coverColors = listOf(Color(0xFF1E4D4B), Color(0xFF122827))
+    ),
+    HomeRoomItem(
+        id = "room_8",
+        roomNo = "1156734",
+        title = "Starry Night Cafe",
+        tag = "Chat",
+        countryCode = "IN",
+        badgeText = "Cafe",
+        badgeColor = Color(0xFF6BA68A),
+        subtitle = "Late night gossip & chill",
+        onlineCount = 3920,
+        coverUrl = "https://picsum.photos/seed/mechat_room_8/600/600",
+        coverColors = listOf(Color(0xFF3B2F4A), Color(0xFF1B1626))
     )
 )
 
@@ -236,15 +295,16 @@ fun Homepage() {
             } else if (showSearch) {
                 SearchPage(onBack = { showSearch = false })
             } else {
-                // Top 30dp Yellow color mixing smoothly into Grey background
+                // Top 80dp pastel multi-color gradient (1st image jaisa) smoothly fading into Grey
                 if (pagerState.currentPage == 0) {
                     Box(
                         modifier = Modifier
                             .fillMaxWidth()
                             .align(Alignment.TopCenter)
-                            .background(TopYellowGreyBlendBrush)
+                            .background(TopPastelHorizontalBrush)
+                            .background(TopPastelVerticalFadeBrush)
                             .statusBarsPadding()
-                            .height(60.dp)
+                            .height(80.dp)
                     )
                 }
 
@@ -801,6 +861,9 @@ private fun HomeContent(
 
     var selectedCountryIndex by remember { mutableIntStateOf(0) }
     val selectedCountryCode = countryTabs[selectedCountryIndex].code
+    val displayRooms = remember(selectedCountryCode) {
+        sampleRooms.map { it.copy(countryCode = selectedCountryCode) }
+    }
 
     Column(
         modifier = Modifier
@@ -845,18 +908,13 @@ private fun HomeContent(
             onSelect = { selectedCountryIndex = it }
         )
 
-        // Long horizontal Room Cards
-        Column(
-            modifier = Modifier.fillMaxWidth(),
-            verticalArrangement = Arrangement.spacedBy(10.dp)
-        ) {
-            sampleRooms.forEach { room ->
-                RoomListCard(
-                    room = room.copy(countryCode = selectedCountryCode),
-                    onClick = { /* TODO: Open room */ }
-                )
-            }
-        }
+        // Square Room Cards Grid:
+        // First 3 rooms (2nd image jaisa): 1 big square left + 2 small squares stacked right
+        // Uske baad 2 square rooms per row: (4,5), (6,7), aur (8) ek column mein
+        SquareRoomsGridSection(
+            rooms = displayRooms,
+            onRoomClick = { /* TODO: Open room */ }
+        )
 
         // Extra bottom space so last room card scrolls cleanly above floating bottom bar
         Spacer(
@@ -864,6 +922,248 @@ private fun HomeContent(
                 .navigationBarsPadding()
                 .height(104.dp)
         )
+    }
+}
+
+@Composable
+private fun SquareRoomsGridSection(
+    rooms: List<HomeRoomItem>,
+    onRoomClick: (HomeRoomItem) -> Unit
+) {
+    val gridGap = 8.dp
+    val topThree = rooms.take(3)
+    val remainingRooms = rooms.drop(3)
+
+    Column(
+        modifier = Modifier.fillMaxWidth(),
+        verticalArrangement = Arrangement.spacedBy(gridGap)
+    ) {
+        // Top 3 Rooms: Left 1 big square, Right 2 stacked small squares (no frame)
+        if (topThree.size >= 3) {
+            BoxWithConstraints(modifier = Modifier.fillMaxWidth()) {
+                val smallSquareSize = (maxWidth - gridGap * 2) / 3f
+                val bigSquareSize = smallSquareSize * 2f + gridGap
+
+                Row(
+                    modifier = Modifier.fillMaxWidth(),
+                    horizontalArrangement = Arrangement.spacedBy(gridGap)
+                ) {
+                    SquareRoomCard(
+                        room = topThree[0],
+                        isLarge = true,
+                        isCompact = false,
+                        onClick = { onRoomClick(topThree[0]) },
+                        modifier = Modifier.size(bigSquareSize)
+                    )
+
+                    Column(
+                        verticalArrangement = Arrangement.spacedBy(gridGap)
+                    ) {
+                        SquareRoomCard(
+                            room = topThree[1],
+                            isLarge = false,
+                            isCompact = true,
+                            onClick = { onRoomClick(topThree[1]) },
+                            modifier = Modifier.size(smallSquareSize)
+                        )
+                        SquareRoomCard(
+                            room = topThree[2],
+                            isLarge = false,
+                            isCompact = true,
+                            onClick = { onRoomClick(topThree[2]) },
+                            modifier = Modifier.size(smallSquareSize)
+                        )
+                    }
+                }
+            }
+        }
+
+        // Remaining Rooms (4,5 in row 1 | 6,7 in row 2 | 8 in column 1 of row 3)
+        remainingRooms.chunked(2).forEach { rowRooms ->
+            Row(
+                modifier = Modifier.fillMaxWidth(),
+                horizontalArrangement = Arrangement.spacedBy(gridGap)
+            ) {
+                SquareRoomCard(
+                    room = rowRooms[0],
+                    isLarge = false,
+                    isCompact = false,
+                    onClick = { onRoomClick(rowRooms[0]) },
+                    modifier = Modifier
+                        .weight(1f)
+                        .aspectRatio(1f)
+                )
+
+                if (rowRooms.size > 1) {
+                    SquareRoomCard(
+                        room = rowRooms[1],
+                        isLarge = false,
+                        isCompact = false,
+                        onClick = { onRoomClick(rowRooms[1]) },
+                        modifier = Modifier
+                            .weight(1f)
+                            .aspectRatio(1f)
+                    )
+                } else {
+                    Spacer(modifier = Modifier.weight(1f))
+                }
+            }
+        }
+    }
+}
+
+@Composable
+private fun SquareRoomCard(
+    room: HomeRoomItem,
+    isLarge: Boolean,
+    isCompact: Boolean,
+    onClick: () -> Unit,
+    modifier: Modifier = Modifier
+) {
+    val context = LocalContext.current
+    val shape = RoundedCornerShape(12.dp)
+    val imageRequest = remember(room.coverUrl) {
+        ImageRequest.Builder(context)
+            .data(room.coverUrl)
+            .crossfade(true)
+            .build()
+    }
+
+    Box(
+        modifier = modifier
+            .shadow(
+                elevation = 2.dp,
+                shape = shape,
+                ambientColor = Color(0x18000000),
+                spotColor = Color(0x18000000)
+            )
+            .clip(shape)
+            .background(Brush.linearGradient(room.coverColors))
+            .clickable(onClick = onClick)
+    ) {
+        // Default Fake Room DP Image
+        if (!room.coverUrl.isNullOrBlank()) {
+            AsyncImage(
+                model = imageRequest,
+                contentDescription = room.title,
+                contentScale = ContentScale.Crop,
+                modifier = Modifier.fillMaxSize()
+            )
+        }
+
+        // Smooth bottom dark gradient for clear text readability
+        Box(
+            modifier = Modifier
+                .fillMaxWidth()
+                .fillMaxSize(fraction = 0.55f)
+                .align(Alignment.BottomCenter)
+                .background(
+                    Brush.verticalGradient(
+                        colors = listOf(
+                            Color.Transparent,
+                            Color.Black.copy(alpha = 0.75f)
+                        )
+                    )
+                )
+        )
+
+        // Top-left Flag & Tag pill
+        Row(
+            modifier = Modifier
+                .align(Alignment.TopStart)
+                .padding(if (isCompact) 6.dp else 8.dp)
+                .clip(RoundedCornerShape(50))
+                .background(Color.Black.copy(alpha = 0.35f))
+                .padding(
+                    horizontal = if (isCompact) 5.dp else 7.dp,
+                    vertical = if (isCompact) 2.5.dp else 3.dp
+                ),
+            verticalAlignment = Alignment.CenterVertically,
+            horizontalArrangement = Arrangement.spacedBy(4.dp)
+        ) {
+            CountryFlagIcon(
+                countryCode = room.countryCode,
+                width = if (isCompact) 14.dp else 17.dp,
+                height = if (isCompact) 10.dp else 12.dp
+            )
+            if (!isCompact) {
+                Text(
+                    text = room.tag,
+                    fontSize = if (isLarge) 10.5.sp else 9.5.sp,
+                    fontWeight = FontWeight.SemiBold,
+                    color = Color.White,
+                    maxLines = 1
+                )
+            }
+        }
+
+        // Bottom Room Title, ID & Online Count
+        Column(
+            modifier = Modifier
+                .fillMaxWidth()
+                .align(Alignment.BottomStart)
+                .padding(
+                    horizontal = if (isCompact) 6.dp else 9.dp,
+                    vertical = if (isCompact) 6.dp else 8.dp
+                ),
+            verticalArrangement = Arrangement.spacedBy(if (isCompact) 2.dp else 4.dp)
+        ) {
+            Text(
+                text = room.title,
+                fontSize = when {
+                    isLarge -> 15.5.sp
+                    isCompact -> 11.5.sp
+                    else -> 13.5.sp
+                },
+                fontWeight = FontWeight.Bold,
+                color = Color.White,
+                maxLines = 1,
+                overflow = TextOverflow.Ellipsis
+            )
+
+            Row(
+                modifier = Modifier.fillMaxWidth(),
+                verticalAlignment = Alignment.CenterVertically,
+                horizontalArrangement = Arrangement.SpaceBetween
+            ) {
+                if (!isCompact) {
+                    Text(
+                        text = "ID: ${room.roomNo}",
+                        fontSize = if (isLarge) 11.5.sp else 10.sp,
+                        fontWeight = FontWeight.Medium,
+                        color = Color.White.copy(alpha = 0.88f),
+                        maxLines = 1,
+                        overflow = TextOverflow.Ellipsis,
+                        modifier = Modifier.weight(1f)
+                    )
+                    Spacer(modifier = Modifier.width(4.dp))
+                }
+
+                Row(
+                    verticalAlignment = Alignment.CenterVertically,
+                    horizontalArrangement = Arrangement.spacedBy(4.dp)
+                ) {
+                    AudioWaveIcon(
+                        color = Color.White,
+                        modifier = Modifier.size(
+                            width = if (isCompact) 10.dp else 12.dp,
+                            height = if (isCompact) 9.dp else 11.dp
+                        )
+                    )
+                    Text(
+                        text = room.onlineCount.toString(),
+                        fontSize = when {
+                            isLarge -> 12.sp
+                            isCompact -> 10.sp
+                            else -> 11.sp
+                        },
+                        fontWeight = FontWeight.SemiBold,
+                        color = Color.White,
+                        maxLines = 1
+                    )
+                }
+            }
+        }
     }
 }
 
@@ -920,158 +1220,6 @@ private fun CountryPillTabsRow(
                     maxLines = 1
                 )
             }
-        }
-    }
-}
-
-@Composable
-private fun RoomListCard(
-    room: HomeRoomItem,
-    onClick: () -> Unit
-) {
-    val shape = RoundedCornerShape(14.dp)
-
-    Row(
-        modifier = Modifier
-            .fillMaxWidth()
-            .shadow(
-                elevation = 2.dp,
-                shape = shape,
-                ambientColor = Color(0x14000000),
-                spotColor = Color(0x14000000)
-            )
-            .clip(shape)
-            .background(Color.White)
-            .border(0.8.dp, Color(0xFFECEEF2), shape)
-            .clickable(onClick = onClick)
-            .padding(10.dp),
-        verticalAlignment = Alignment.CenterVertically
-    ) {
-        // Left square room cover
-        Box(
-            modifier = Modifier
-                .size(80.dp)
-                .clip(RoundedCornerShape(12.dp))
-                .background(Brush.linearGradient(room.coverColors)),
-            contentAlignment = Alignment.Center
-        ) {
-            if (!room.coverUrl.isNullOrBlank()) {
-                AsyncImage(
-                    model = room.coverUrl,
-                    contentDescription = room.title,
-                    contentScale = ContentScale.Crop,
-                    modifier = Modifier.fillMaxSize()
-                )
-            } else {
-                Text(
-                    text = room.title.take(2).uppercase(),
-                    fontSize = 22.sp,
-                    fontWeight = FontWeight.ExtraBold,
-                    color = Color.White.copy(alpha = 0.9f)
-                )
-            }
-        }
-
-        Spacer(modifier = Modifier.width(12.dp))
-
-        // Middle details: Title, Tag + Flag + Badge, Subtitle
-        Column(
-            modifier = Modifier.weight(1f),
-            verticalArrangement = Arrangement.spacedBy(6.dp)
-        ) {
-            Text(
-                text = room.title,
-                fontSize = 15.sp,
-                fontWeight = FontWeight.Bold,
-                color = Color(0xFF1A1A1A),
-                maxLines = 1,
-                overflow = TextOverflow.Ellipsis
-            )
-
-            Row(
-                verticalAlignment = Alignment.CenterVertically,
-                horizontalArrangement = Arrangement.spacedBy(6.dp)
-            ) {
-                // Chat tag pill
-                Box(
-                    modifier = Modifier
-                        .clip(RoundedCornerShape(5.dp))
-                        .background(Color(0xFFFFD260))
-                        .padding(horizontal = 7.dp, vertical = 2.dp),
-                    contentAlignment = Alignment.Center
-                ) {
-                    Text(
-                        text = room.tag,
-                        fontSize = 10.sp,
-                        fontWeight = FontWeight.Bold,
-                        color = Color.White,
-                        maxLines = 1
-                    )
-                }
-
-                // Country flag
-                CountryFlagIcon(
-                    countryCode = room.countryCode,
-                    width = 21.dp,
-                    height = 14.dp
-                )
-
-                // Room agency / badge pill
-                if (!room.badgeText.isNullOrBlank()) {
-                    Row(
-                        modifier = Modifier
-                            .clip(RoundedCornerShape(50))
-                            .background(room.badgeColor)
-                            .padding(horizontal = 7.dp, vertical = 2.dp),
-                        verticalAlignment = Alignment.CenterVertically,
-                        horizontalArrangement = Arrangement.spacedBy(3.dp)
-                    ) {
-                        Box(
-                            modifier = Modifier
-                                .size(6.dp)
-                                .clip(CircleShape)
-                                .background(Color.White.copy(alpha = 0.9f))
-                        )
-                        Text(
-                            text = room.badgeText,
-                            fontSize = 10.sp,
-                            fontWeight = FontWeight.SemiBold,
-                            color = Color.White,
-                            maxLines = 1,
-                            overflow = TextOverflow.Ellipsis
-                        )
-                    }
-                }
-            }
-
-            Text(
-                text = room.subtitle,
-                fontSize = 13.sp,
-                fontWeight = FontWeight.Normal,
-                color = Color(0xFF7A7F88),
-                maxLines = 1,
-                overflow = TextOverflow.Ellipsis
-            )
-        }
-
-        Spacer(modifier = Modifier.width(8.dp))
-
-        // Right online count + audio bars
-        Row(
-            verticalAlignment = Alignment.CenterVertically,
-            horizontalArrangement = Arrangement.spacedBy(5.dp)
-        ) {
-            Text(
-                text = room.onlineCount.toString(),
-                fontSize = 13.sp,
-                fontWeight = FontWeight.Medium,
-                color = Color(0xFF3E424A),
-                maxLines = 1
-            )
-            AudioWaveIcon(
-                color = Color(0xFF39C5C8),
-                modifier = Modifier.size(width = 14.dp, height = 13.dp)
-            )
         }
     }
 }
