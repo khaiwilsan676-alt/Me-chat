@@ -263,7 +263,7 @@ private val ColorlessFilter = ColorFilter.colorMatrix(
 )
 
 private val SelectedTabDarkerFilter = ColorFilter.colorMatrix(
-    ColorMatrix().apply { setToScale(0.92f, 0.92f, 0.92f, 1f) }
+    ColorMatrix().apply { setToScale(0.85f, 0.85f, 0.85f, 1f) }
 )
 
 private val BottomBarBackgroundColor = Color.White
