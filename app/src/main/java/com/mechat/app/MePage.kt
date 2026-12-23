@@ -33,13 +33,16 @@ import androidx.compose.ui.draw.clip
 import androidx.compose.ui.draw.shadow
 import androidx.compose.ui.geometry.CornerRadius
 import androidx.compose.ui.geometry.Offset
+import androidx.compose.ui.geometry.Rect
 import androidx.compose.ui.geometry.Size
 import androidx.compose.ui.graphics.Brush
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.Path
+import androidx.compose.ui.graphics.PathEffect
 import androidx.compose.ui.graphics.StrokeCap
 import androidx.compose.ui.graphics.StrokeJoin
 import androidx.compose.ui.graphics.drawscope.Stroke
+import androidx.compose.ui.graphics.drawscope.clipPath
 import androidx.compose.ui.layout.ContentScale
 import androidx.compose.ui.platform.LocalClipboardManager
 import androidx.compose.ui.platform.LocalContext
@@ -65,6 +68,14 @@ private const val BAG_ICON_URL =
     "${ME_BASE_URL}public/IMG_20261223_210253.png"
 
 private val MePageBackground = Color(0xFFF6F6F8)
+private val MeTopYellowBlendBrush = Brush.verticalGradient(
+    colorStops = arrayOf(
+        0.0f to Color(0xFFFFDE59),
+        0.45f to Color(0xFFFFEB99),
+        0.78f to Color(0xFFF7F2DC),
+        1.0f to MePageBackground
+    )
+)
 
 @Composable
 fun MePage(
@@ -91,7 +102,10 @@ fun MePage(
     onInviteFriendsClick: () -> Unit = {},
     onSettingClick: () -> Unit = {},
     onHelpFeedbackClick: () -> Unit = {},
-    onAboutClick: () -> Unit = {}
+    onAboutClick: () -> Unit = {},
+    currentLanguage: String = "English",
+    onLanguageClick: () -> Unit = {},
+    onCustomerServiceClick: () -> Unit = {}
 ) {
     val context = LocalContext.current
     val clipboardManager = LocalClipboardManager.current
@@ -101,6 +115,16 @@ fun MePage(
             .fillMaxSize()
             .background(MePageBackground)
     ) {
+        // Top 30dp Yellow color mixing smoothly into page background
+        Box(
+            modifier = Modifier
+                .fillMaxWidth()
+                .align(Alignment.TopCenter)
+                .background(MeTopYellowBlendBrush)
+                .statusBarsPadding()
+                .height(30.dp)
+        )
+
         Column(
             modifier = Modifier
                 .fillMaxSize()
@@ -246,7 +270,7 @@ fun MePage(
 
             Spacer(modifier = Modifier.height(12.dp))
 
-            // Host Center & Invite Friends Card
+            // Language / Customer service / Help & Feedback / Settings Card
             Column(
                 modifier = Modifier
                     .fillMaxWidth()
@@ -255,41 +279,25 @@ fun MePage(
                     .padding(vertical = 4.dp)
             ) {
                 MenuOptionRow(
-                    title = "Host Center",
-                    onClick = onHostCenterClick,
-                    leadingIcon = { HostCenterIcon() }
+                    title = "Language",
+                    trailingText = currentLanguage,
+                    onClick = onLanguageClick,
+                    leadingIcon = { LanguageOutlineIcon() }
                 )
                 MenuOptionRow(
-                    title = "Invite Friends",
-                    onClick = onInviteFriendsClick,
-                    leadingIcon = { InviteFriendsIcon() }
-                )
-            }
-
-            Spacer(modifier = Modifier.height(12.dp))
-
-            // Setting / Help & Feedback / About Card
-            Column(
-                modifier = Modifier
-                    .fillMaxWidth()
-                    .clip(RoundedCornerShape(16.dp))
-                    .background(Color.White)
-                    .padding(vertical = 4.dp)
-            ) {
-                MenuOptionRow(
-                    title = "Setting",
-                    onClick = onSettingClick,
-                    leadingIcon = { SettingOutlineIcon() }
+                    title = "Customer service",
+                    onClick = onCustomerServiceClick,
+                    leadingIcon = { CustomerServiceOutlineIcon() }
                 )
                 MenuOptionRow(
                     title = "Help & Feedback",
                     onClick = onHelpFeedbackClick,
-                    leadingIcon = { HelpOutlineIcon() }
+                    leadingIcon = { HelpFeedbackOutlineIcon() }
                 )
                 MenuOptionRow(
-                    title = "About",
-                    onClick = onAboutClick,
-                    leadingIcon = { AboutOutlineIcon() }
+                    title = "Settings",
+                    onClick = onSettingClick,
+                    leadingIcon = { SettingsOutlineIcon() }
                 )
             }
         }
@@ -527,6 +535,7 @@ private fun StatVerticalDivider() {
 private fun MenuOptionRow(
     title: String,
     onClick: () -> Unit,
+    trailingText: String? = null,
     leadingIcon: @Composable () -> Unit
 ) {
     Row(
@@ -556,11 +565,25 @@ private fun MenuOptionRow(
             )
         }
 
-        ChevronRightIcon(
-            color = Color(0xFFB5B5B5),
-            size = 13.dp,
-            strokeWidth = 1.6.dp
-        )
+        Row(
+            verticalAlignment = Alignment.CenterVertically,
+            horizontalArrangement = Arrangement.spacedBy(6.dp)
+        ) {
+            if (!trailingText.isNullOrBlank()) {
+                Text(
+                    text = trailingText,
+                    fontSize = 14.sp,
+                    fontWeight = FontWeight.Normal,
+                    color = Color(0xFF9E9E9E)
+                )
+            }
+
+            ChevronRightIcon(
+                color = Color(0xFFB5B5B5),
+                size = 13.dp,
+                strokeWidth = 1.6.dp
+            )
+        }
     }
 }
 
@@ -591,124 +614,226 @@ private fun ChevronRightIcon(
 }
 
 @Composable
-private fun HostCenterIcon() {
-    Canvas(modifier = Modifier.size(21.dp)) {
+private fun LanguageOutlineIcon() {
+    Canvas(modifier = Modifier.size(22.dp)) {
         val w = size.width
         val h = size.height
-        val purple = Color(0xFFB07CE8)
-        drawCircle(color = purple, radius = w * 0.21f, center = Offset(w * 0.42f, h * 0.30f))
-        val body = Path().apply {
-            moveTo(w * 0.10f, h * 0.84f)
-            quadraticTo(w * 0.12f, h * 0.54f, w * 0.42f, h * 0.54f)
-            quadraticTo(w * 0.68f, h * 0.54f, w * 0.72f, h * 0.84f)
-            close()
-        }
-        drawPath(path = body, color = purple)
-        drawCircle(color = Color(0xFF9C5DE0), radius = w * 0.16f, center = Offset(w * 0.78f, h * 0.72f))
-    }
-}
+        val color = Color(0xFF222222)
+        val stroke = Stroke(
+            width = 1.6.dp.toPx(),
+            cap = StrokeCap.Round,
+            join = StrokeJoin.Round
+        )
+        val radius = w * 0.41f
+        val center = Offset(w * 0.50f, h * 0.50f)
 
-@Composable
-private fun InviteFriendsIcon() {
-    Canvas(modifier = Modifier.size(21.dp)) {
-        val w = size.width
-        val h = size.height
-        val blue = Color(0xFF2E8BF2)
-        drawCircle(color = blue, radius = w * 0.21f, center = Offset(w * 0.40f, h * 0.30f))
-        val body = Path().apply {
-            moveTo(w * 0.08f, h * 0.84f)
-            quadraticTo(w * 0.10f, h * 0.54f, w * 0.40f, h * 0.54f)
-            quadraticTo(w * 0.64f, h * 0.54f, w * 0.68f, h * 0.84f)
-            close()
+        val circlePath = Path().apply {
+            addOval(
+                Rect(
+                    left = center.x - radius,
+                    top = center.y - radius,
+                    right = center.x + radius,
+                    bottom = center.y + radius
+                )
+            )
         }
-        drawPath(path = body, color = blue)
-        val arrow = Path().apply {
-            moveTo(w * 0.68f, h * 0.72f)
-            lineTo(w * 0.92f, h * 0.72f)
-            moveTo(w * 0.81f, h * 0.60f)
-            lineTo(w * 0.93f, h * 0.72f)
-            lineTo(w * 0.81f, h * 0.84f)
+
+        clipPath(circlePath) {
+            // Top-left continent outline
+            val topContinent = Path().apply {
+                moveTo(w * 0.56f, h * 0.08f)
+                cubicTo(
+                    w * 0.48f, h * 0.22f,
+                    w * 0.42f, h * 0.28f,
+                    w * 0.36f, h * 0.36f
+                )
+                cubicTo(
+                    w * 0.30f, h * 0.44f,
+                    w * 0.20f, h * 0.44f,
+                    w * 0.08f, h * 0.42f
+                )
+            }
+            drawPath(path = topContinent, color = color, style = stroke)
+
+            // Bottom-left small continent outline
+            val bottomLeftContinent = Path().apply {
+                moveTo(w * 0.14f, h * 0.66f)
+                cubicTo(
+                    w * 0.28f, h * 0.64f,
+                    w * 0.38f, h * 0.72f,
+                    w * 0.36f, h * 0.92f
+                )
+            }
+            drawPath(path = bottomLeftContinent, color = color, style = stroke)
+
+            // Right continent outline
+            val rightContinent = Path().apply {
+                moveTo(w * 0.92f, h * 0.56f)
+                cubicTo(
+                    w * 0.72f, h * 0.52f,
+                    w * 0.58f, h * 0.60f,
+                    w * 0.60f, h * 0.74f
+                )
+                cubicTo(
+                    w * 0.61f, h * 0.82f,
+                    w * 0.66f, h * 0.87f,
+                    w * 0.72f, h * 0.92f
+                )
+            }
+            drawPath(path = rightContinent, color = color, style = stroke)
         }
-        drawPath(
-            path = arrow,
-            color = blue,
-            style = Stroke(width = 1.8.dp.toPx(), cap = StrokeCap.Round, join = StrokeJoin.Round)
+
+        drawCircle(
+            color = color,
+            radius = radius,
+            center = center,
+            style = stroke
         )
     }
 }
 
 @Composable
-private fun SettingOutlineIcon() {
-    Canvas(modifier = Modifier.size(20.dp)) {
+private fun CustomerServiceOutlineIcon() {
+    Canvas(modifier = Modifier.size(22.dp)) {
         val w = size.width
         val h = size.height
-        val color = Color(0xFF2B2B2B)
-        val stroke = Stroke(width = 1.5.dp.toPx(), join = StrokeJoin.Round)
-        val hex = Path().apply {
-            moveTo(w * 0.50f, h * 0.08f)
-            lineTo(w * 0.86f, h * 0.29f)
-            lineTo(w * 0.86f, h * 0.71f)
-            lineTo(w * 0.50f, h * 0.92f)
-            lineTo(w * 0.14f, h * 0.71f)
-            lineTo(w * 0.14f, h * 0.29f)
-            close()
+        val color = Color(0xFF222222)
+        val stroke = Stroke(
+            width = 1.6.dp.toPx(),
+            cap = StrokeCap.Round,
+            join = StrokeJoin.Round
+        )
+
+        // Main headset arch continuing smoothly into bottom mic curve
+        drawArc(
+            color = color,
+            startAngle = 165f,
+            sweepAngle = 285f,
+            useCenter = false,
+            topLeft = Offset(w * 0.16f, h * 0.16f),
+            size = Size(w * 0.68f, h * 0.68f),
+            style = stroke
+        )
+
+        // Left earcup
+        val leftEar = Path().apply {
+            moveTo(w * 0.16f, h * 0.44f)
+            cubicTo(
+                w * 0.06f, h * 0.45f,
+                w * 0.06f, h * 0.61f,
+                w * 0.17f, h * 0.62f
+            )
         }
-        drawPath(path = hex, color = color, style = stroke)
-        drawCircle(color = color, radius = w * 0.14f, center = Offset(w * 0.50f, h * 0.50f), style = stroke)
+        drawPath(path = leftEar, color = color, style = stroke)
+
+        // Right earcup
+        val rightEar = Path().apply {
+            moveTo(w * 0.84f, h * 0.44f)
+            cubicTo(
+                w * 0.94f, h * 0.45f,
+                w * 0.94f, h * 0.61f,
+                w * 0.83f, h * 0.62f
+            )
+        }
+        drawPath(path = rightEar, color = color, style = stroke)
+
+        // Cute smile in center
+        drawArc(
+            color = color,
+            startAngle = 15f,
+            sweepAngle = 150f,
+            useCenter = false,
+            topLeft = Offset(w * 0.39f, h * 0.46f),
+            size = Size(w * 0.22f, h * 0.18f),
+            style = stroke
+        )
     }
 }
 
 @Composable
-private fun HelpOutlineIcon() {
-    Canvas(modifier = Modifier.size(20.dp)) {
+private fun HelpFeedbackOutlineIcon() {
+    Canvas(modifier = Modifier.size(22.dp)) {
         val w = size.width
         val h = size.height
-        val color = Color(0xFF2B2B2B)
-        val stroke = Stroke(width = 1.5.dp.toPx(), cap = StrokeCap.Round, join = StrokeJoin.Round)
-        val bubble = Path().apply {
-            moveTo(w * 0.16f, h * 0.16f)
-            lineTo(w * 0.84f, h * 0.16f)
-            quadraticTo(w * 0.92f, h * 0.16f, w * 0.92f, h * 0.24f)
-            lineTo(w * 0.92f, h * 0.68f)
-            quadraticTo(w * 0.92f, h * 0.76f, w * 0.84f, h * 0.76f)
-            lineTo(w * 0.44f, h * 0.76f)
-            lineTo(w * 0.24f, h * 0.90f)
-            lineTo(w * 0.24f, h * 0.76f)
-            lineTo(w * 0.16f, h * 0.76f)
-            quadraticTo(w * 0.08f, h * 0.76f, w * 0.08f, h * 0.68f)
-            lineTo(w * 0.08f, h * 0.24f)
-            quadraticTo(w * 0.08f, h * 0.16f, w * 0.16f, h * 0.16f)
+        val color = Color(0xFF222222)
+        val stroke = Stroke(
+            width = 1.6.dp.toPx(),
+            cap = StrokeCap.Round,
+            join = StrokeJoin.Round
+        )
+
+        // Lightbulb outer silhouette
+        val bulbPath = Path().apply {
+            arcTo(
+                rect = Rect(w * 0.14f, h * 0.08f, w * 0.86f, h * 0.78f),
+                startAngleDegrees = 125f,
+                sweepAngleDegrees = 290f,
+                forceMoveTo = false
+            )
+            quadraticTo(w * 0.66f, h * 0.78f, w * 0.65f, h * 0.84f)
+            quadraticTo(w * 0.65f, h * 0.90f, w * 0.58f, h * 0.90f)
+            lineTo(w * 0.42f, h * 0.90f)
+            quadraticTo(w * 0.35f, h * 0.90f, w * 0.35f, h * 0.84f)
+            quadraticTo(w * 0.34f, h * 0.78f, w * 0.295f, h * 0.715f)
             close()
         }
-        drawPath(path = bubble, color = color, style = stroke)
+        drawPath(path = bulbPath, color = color, style = stroke)
+
+        // Question mark inside bulb
         drawArc(
             color = color,
-            startAngle = 195f,
-            sweepAngle = 210f,
+            startAngle = 190f,
+            sweepAngle = 260f,
             useCenter = false,
-            topLeft = Offset(w * 0.39f, h * 0.27f),
+            topLeft = Offset(w * 0.39f, h * 0.24f),
             size = Size(w * 0.22f, h * 0.20f),
             style = stroke
         )
-        drawCircle(color = color, radius = w * 0.045f, center = Offset(w * 0.50f, h * 0.60f))
+        drawLine(
+            color = color,
+            start = Offset(w * 0.50f, h * 0.44f),
+            end = Offset(w * 0.50f, h * 0.53f),
+            strokeWidth = 1.6.dp.toPx(),
+            cap = StrokeCap.Round
+        )
+        drawCircle(
+            color = color,
+            radius = w * 0.044f,
+            center = Offset(w * 0.50f, h * 0.64f)
+        )
     }
 }
 
 @Composable
-private fun AboutOutlineIcon() {
-    Canvas(modifier = Modifier.size(20.dp)) {
+private fun SettingsOutlineIcon() {
+    Canvas(modifier = Modifier.size(22.dp)) {
         val w = size.width
         val h = size.height
-        val color = Color(0xFF2B2B2B)
-        val stroke = Stroke(width = 1.5.dp.toPx(), cap = StrokeCap.Round)
-        drawCircle(color = color, radius = w * 0.42f, center = Offset(w * 0.50f, h * 0.50f), style = stroke)
-        drawLine(
-            color = color,
-            start = Offset(w * 0.50f, h * 0.28f),
-            end = Offset(w * 0.50f, h * 0.54f),
-            strokeWidth = 1.6.dp.toPx(),
-            cap = StrokeCap.Round
+        val color = Color(0xFF222222)
+        val hexStroke = Stroke(
+            width = 1.65.dp.toPx(),
+            cap = StrokeCap.Round,
+            join = StrokeJoin.Round,
+            pathEffect = PathEffect.cornerPathEffect(2.4.dp.toPx())
         )
-        drawCircle(color = color, radius = w * 0.045f, center = Offset(w * 0.50f, h * 0.68f))
+        val circleStroke = Stroke(width = 1.65.dp.toPx())
+
+        // Horizontal hexagon (flat top & bottom, pointed left & right)
+        val hex = Path().apply {
+            moveTo(w * 0.29f, h * 0.14f)
+            lineTo(w * 0.71f, h * 0.14f)
+            lineTo(w * 0.92f, h * 0.50f)
+            lineTo(w * 0.71f, h * 0.86f)
+            lineTo(w * 0.29f, h * 0.86f)
+            lineTo(w * 0.08f, h * 0.50f)
+            close()
+        }
+        drawPath(path = hex, color = color, style = hexStroke)
+        drawCircle(
+            color = color,
+            radius = w * 0.145f,
+            center = Offset(w * 0.50f, h * 0.50f),
+            style = circleStroke
+        )
     }
 }
