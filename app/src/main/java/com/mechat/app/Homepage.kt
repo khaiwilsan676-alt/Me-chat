@@ -3,6 +3,8 @@ package com.mechat.app
 import androidx.compose.animation.core.Animatable
 import androidx.compose.animation.core.FastOutSlowInEasing
 import androidx.compose.animation.core.Spring
+import androidx.compose.animation.core.animateDpAsState
+import androidx.compose.animation.core.animateFloatAsState
 import androidx.compose.animation.core.spring
 import androidx.compose.animation.core.tween
 import androidx.compose.foundation.Canvas
@@ -20,6 +22,7 @@ import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.navigationBarsPadding
+import androidx.compose.foundation.layout.offset
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.statusBarsPadding
@@ -29,6 +32,7 @@ import androidx.compose.foundation.pager.HorizontalPager
 import androidx.compose.foundation.pager.rememberPagerState
 import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.shape.CircleShape
+import androidx.compose.foundation.shape.GenericShape
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.foundation.verticalScroll
 import androidx.compose.material3.Scaffold
@@ -48,6 +52,7 @@ import androidx.compose.ui.draw.drawWithContent
 import androidx.compose.ui.draw.shadow
 import androidx.compose.ui.geometry.CornerRadius
 import androidx.compose.ui.geometry.Offset
+import androidx.compose.ui.geometry.Rect
 import androidx.compose.ui.geometry.Size
 import androidx.compose.ui.graphics.BlendMode
 import androidx.compose.ui.graphics.Brush
@@ -62,6 +67,7 @@ import androidx.compose.ui.graphics.drawscope.Stroke
 import androidx.compose.ui.graphics.graphicsLayer
 import androidx.compose.ui.layout.ContentScale
 import androidx.compose.ui.platform.LocalContext
+import androidx.compose.ui.platform.LocalDensity
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.Dp
@@ -190,7 +196,7 @@ private val ColorlessFilter = ColorFilter.colorMatrix(
 
 private val BottomBarBackgroundColor = Color.White
 private val BottomSelectedColor = Color(0xFF181613)
-private val BottomUnselectedColor = Color(0xFF8E8E93)
+private val BottomUnselectedColor = Color(0xFF555555)
 
 @Composable
 fun Homepage() {
@@ -202,23 +208,12 @@ fun Homepage() {
     var openedMeSubPage by remember { mutableStateOf<String?>(null) }
 
     Scaffold(
-        containerColor = PageBackgroundColor,
-        bottomBar = {
-            if (!showSearch && leaderboardTab == null && openedMeSubPage == null) {
-                CustomBottomNavBar(
-                    selectedIndex = pagerState.currentPage,
-                    onSelect = { index ->
-                        scope.launch { pagerState.animateScrollToPage(index) }
-                    }
-                )
-            }
-        }
-    ) { innerPadding ->
+        containerColor = PageBackgroundColor
+    ) { _ ->
         Box(
             modifier = Modifier
                 .fillMaxSize()
                 .background(PageBackgroundColor)
-                .padding(bottom = innerPadding.calculateBottomPadding())
         ) {
             if (openedMeSubPage == "Settings") {
                 SettingsPage(onBack = { openedMeSubPage = null })
@@ -231,65 +226,219 @@ fun Homepage() {
                 )
             } else if (showSearch) {
                 SearchPage(onBack = { showSearch = false })
-            } else Column(modifier = Modifier.fillMaxSize()) {
-                if (pagerState.currentPage == 0) {
-                    HomeTopHeader(
-                        selectedSubTab = selectedHomeSubTab,
-                        onSubTabSelect = { selectedHomeSubTab = it },
-                        onSearchClick = { showSearch = true },
-                        onCreateRoomClick = { /* TODO: Open create/my room */ }
-                    )
-                }
-
-                HorizontalPager(
-                    state = pagerState,
-                    modifier = Modifier
-                        .fillMaxWidth()
-                        .weight(1f)
-                ) { page ->
-                    when (page) {
-                        0 -> HomeContent(
+            } else {
+                Column(modifier = Modifier.fillMaxSize()) {
+                    if (pagerState.currentPage == 0) {
+                        HomeTopHeader(
                             selectedSubTab = selectedHomeSubTab,
-                            onLeaderboardTab = { leaderboardTab = it }
-                        )
-                        1 -> MessagePage()
-                        2 -> MePage(
-                            onSettingClick = { openedMeSubPage = "Settings" },
-                            onHelpFeedbackClick = { openedMeSubPage = "Help & Feedback" }
+                            onSubTabSelect = { selectedHomeSubTab = it },
+                            onSearchClick = { showSearch = true },
+                            onCreateRoomClick = { /* TODO: Open create/my room */ }
                         )
                     }
+
+                    HorizontalPager(
+                        state = pagerState,
+                        modifier = Modifier
+                            .fillMaxWidth()
+                            .weight(1f)
+                    ) { page ->
+                        when (page) {
+                            0 -> HomeContent(
+                                selectedSubTab = selectedHomeSubTab,
+                                onLeaderboardTab = { leaderboardTab = it }
+                            )
+                            1 -> MessagePage()
+                            2 -> MePage(
+                                onSettingClick = { openedMeSubPage = "Settings" },
+                                onHelpFeedbackClick = { openedMeSubPage = "Help & Feedback" }
+                            )
+                        }
+                    }
                 }
+
+                // Floating curved-bump white pill bottom bar
+                CustomBottomNavBar(
+                    selectedIndex = pagerState.currentPage,
+                    onSelect = { index ->
+                        scope.launch { pagerState.animateScrollToPage(index) }
+                    },
+                    modifier = Modifier.align(Alignment.BottomCenter)
+                )
             }
         }
+    }
+}
+
+private fun buildFloatingBottomBarPath(
+    width: Float,
+    height: Float,
+    bumpHeight: Float,
+    bumpCenterX: Float,
+    bumpHalfWidth: Float
+): Path {
+    val pillHeight = (height - bumpHeight).coerceAtLeast(1f)
+    val radius = pillHeight / 2f
+    val minX = radius
+    val maxX = (width - radius).coerceAtLeast(minX)
+    val cx = bumpCenterX.coerceIn(minX, maxX)
+    val x0 = (cx - bumpHalfWidth).coerceAtLeast(minX)
+    val x1 = (cx + bumpHalfWidth).coerceAtMost(maxX)
+
+    return Path().apply {
+        moveTo(minX, bumpHeight)
+        lineTo(x0, bumpHeight)
+
+        // Smooth curved top bump rising above the selected tab
+        cubicTo(
+            x0 + (cx - x0) * 0.48f, bumpHeight,
+            cx - (cx - x0) * 0.44f, 0f,
+            cx, 0f
+        )
+        cubicTo(
+            cx + (x1 - cx) * 0.44f, 0f,
+            x1 - (x1 - cx) * 0.48f, bumpHeight,
+            x1, bumpHeight
+        )
+
+        lineTo(maxX, bumpHeight)
+
+        // Right capsule semicircle
+        arcTo(
+            rect = Rect(
+                left = width - pillHeight,
+                top = bumpHeight,
+                right = width,
+                bottom = height
+            ),
+            startAngleDegrees = -90f,
+            sweepAngleDegrees = 180f,
+            forceMoveTo = false
+        )
+
+        lineTo(minX, height)
+
+        // Left capsule semicircle
+        arcTo(
+            rect = Rect(
+                left = 0f,
+                top = bumpHeight,
+                right = pillHeight,
+                bottom = height
+            ),
+            startAngleDegrees = 90f,
+            sweepAngleDegrees = 180f,
+            forceMoveTo = false
+        )
+
+        close()
     }
 }
 
 @Composable
 private fun CustomBottomNavBar(
     selectedIndex: Int,
-    onSelect: (Int) -> Unit
+    onSelect: (Int) -> Unit,
+    modifier: Modifier = Modifier
 ) {
-    Column(
-        modifier = Modifier
+    val density = LocalDensity.current
+    val bumpHeightDp = 16.dp
+    val pillHeightDp = 68.dp
+    val totalHeightDp = bumpHeightDp + pillHeightDp
+    val rowHorizontalPadDp = 12.dp
+
+    val animatedIndex by animateFloatAsState(
+        targetValue = selectedIndex.toFloat(),
+        animationSpec = spring(
+            dampingRatio = 0.75f,
+            stiffness = Spring.StiffnessMediumLow
+        ),
+        label = "bottomBarBumpIndex"
+    )
+
+    val bumpHeightPx = with(density) { bumpHeightDp.toPx() }
+    val rowPadPx = with(density) { rowHorizontalPadDp.toPx() }
+    val bumpHalfWidthPx = with(density) { 36.dp.toPx() }
+
+    val barShape = remember(animatedIndex, bumpHeightPx, rowPadPx, bumpHalfWidthPx) {
+        GenericShape { size, _ ->
+            val usableWidth = (size.width - rowPadPx * 2f).coerceAtLeast(1f)
+            val tabWidth = usableWidth / tabs.size.toFloat()
+            val bumpCenterX = rowPadPx + tabWidth * (animatedIndex + 0.5f)
+            addPath(
+                buildFloatingBottomBarPath(
+                    width = size.width,
+                    height = size.height,
+                    bumpHeight = bumpHeightPx,
+                    bumpCenterX = bumpCenterX,
+                    bumpHalfWidth = bumpHalfWidthPx
+                )
+            )
+        }
+    }
+
+    Box(
+        modifier = modifier
             .fillMaxWidth()
-            .background(BottomBarBackgroundColor)
             .navigationBarsPadding()
+            .padding(horizontal = 16.dp, vertical = 10.dp),
+        contentAlignment = Alignment.BottomCenter
     ) {
-        Row(
+        Box(
             modifier = Modifier
                 .fillMaxWidth()
-                .height(72.dp)
-                .padding(horizontal = 8.dp),
-            horizontalArrangement = Arrangement.SpaceEvenly,
-            verticalAlignment = Alignment.CenterVertically
+                .height(totalHeightDp)
         ) {
-            tabs.forEachIndexed { index, tab ->
-                BottomImageNavItem(
-                    tab = tab,
-                    selected = selectedIndex == index,
-                    onClick = { onSelect(index) },
-                    modifier = Modifier.weight(1f)
+            // Floating white pill with curved bump & soft drop shadow
+            Box(
+                modifier = Modifier
+                    .fillMaxSize()
+                    .shadow(
+                        elevation = 12.dp,
+                        shape = barShape,
+                        ambientColor = Color(0x2A000000),
+                        spotColor = Color(0x2A000000)
+                    )
+                    .background(BottomBarBackgroundColor, barShape)
+            )
+
+            // Subtle outline around the pill + bump so it stays crisp on white background
+            Canvas(modifier = Modifier.fillMaxSize()) {
+                val usableWidth = (size.width - rowPadPx * 2f).coerceAtLeast(1f)
+                val tabWidth = usableWidth / tabs.size.toFloat()
+                val bumpCenterX = rowPadPx + tabWidth * (animatedIndex + 0.5f)
+                val path = buildFloatingBottomBarPath(
+                    width = size.width,
+                    height = size.height,
+                    bumpHeight = bumpHeightPx,
+                    bumpCenterX = bumpCenterX,
+                    bumpHalfWidth = bumpHalfWidthPx
                 )
+                drawPath(
+                    path = path,
+                    color = Color(0x16000000),
+                    style = Stroke(width = 1.dp.toPx())
+                )
+            }
+
+            // Tab items row aligned inside the pill area
+            Row(
+                modifier = Modifier
+                    .fillMaxWidth()
+                    .height(pillHeightDp)
+                    .align(Alignment.BottomCenter)
+                    .padding(horizontal = rowHorizontalPadDp),
+                horizontalArrangement = Arrangement.SpaceEvenly,
+                verticalAlignment = Alignment.CenterVertically
+            ) {
+                tabs.forEachIndexed { index, tab ->
+                    BottomImageNavItem(
+                        tab = tab,
+                        selected = selectedIndex == index,
+                        onClick = { onSelect(index) },
+                        modifier = Modifier.weight(1f)
+                    )
+                }
             }
         }
     }
@@ -305,16 +454,24 @@ private fun BottomImageNavItem(
     val context = LocalContext.current
     val interactionSource = remember { MutableInteractionSource() }
 
-    val scale = remember { Animatable(if (selected) 1.15f else 0.90f) }
+    val scale = remember { Animatable(if (selected) 1.18f else 0.92f) }
     val shineProgress = remember { Animatable(-1f) }
+    val iconLiftOffset by animateDpAsState(
+        targetValue = if (selected) (-10).dp else 0.dp,
+        animationSpec = spring(
+            dampingRatio = Spring.DampingRatioMediumBouncy,
+            stiffness = Spring.StiffnessMediumLow
+        ),
+        label = "iconLiftOffset"
+    )
 
     LaunchedEffect(selected) {
         if (selected) {
             // Choti se badi (zoom-up bounce on select)
-            scale.snapTo(0.70f)
+            scale.snapTo(0.75f)
             launch {
                 scale.animateTo(
-                    targetValue = 1.15f,
+                    targetValue = 1.18f,
                     animationSpec = spring(
                         dampingRatio = Spring.DampingRatioMediumBouncy,
                         stiffness = Spring.StiffnessMediumLow
@@ -335,7 +492,7 @@ private fun BottomImageNavItem(
         } else {
             shineProgress.snapTo(-1f)
             scale.animateTo(
-                targetValue = 0.90f,
+                targetValue = 0.92f,
                 animationSpec = tween(durationMillis = 160)
             )
         }
@@ -360,7 +517,9 @@ private fun BottomImageNavItem(
         verticalArrangement = Arrangement.Center
     ) {
         Box(
-            modifier = Modifier.size(40.dp),
+            modifier = Modifier
+                .size(40.dp)
+                .offset(y = iconLiftOffset),
             contentAlignment = Alignment.Center
         ) {
             AsyncImage(
@@ -370,7 +529,7 @@ private fun BottomImageNavItem(
                 colorFilter = if (selected) null else ColorlessFilter,
                 alpha = if (selected) 1f else 0.72f,
                 modifier = Modifier
-                    .size(33.dp)
+                    .size(34.dp)
                     .graphicsLayer {
                         scaleX = scale.value
                         scaleY = scale.value
@@ -403,7 +562,7 @@ private fun BottomImageNavItem(
 
         Text(
             text = tab.label,
-            fontSize = 11.sp,
+            fontSize = 11.5.sp,
             fontWeight = if (selected) FontWeight.Bold else FontWeight.Medium,
             color = if (selected) BottomSelectedColor else BottomUnselectedColor,
             maxLines = 1
@@ -678,7 +837,12 @@ private fun HomeContent(
             }
         }
 
-        Spacer(modifier = Modifier.height(10.dp))
+        // Extra bottom space so last room card scrolls cleanly above floating bottom bar
+        Spacer(
+            modifier = Modifier
+                .navigationBarsPadding()
+                .height(104.dp)
+        )
     }
 }
 
