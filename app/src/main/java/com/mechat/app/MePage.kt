@@ -17,7 +17,6 @@ import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.statusBarsPadding
 import androidx.compose.foundation.layout.width
-import androidx.compose.foundation.layout.wrapContentHeight
 import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.shape.RoundedCornerShape
@@ -42,7 +41,6 @@ import androidx.compose.ui.graphics.StrokeCap
 import androidx.compose.ui.graphics.StrokeJoin
 import androidx.compose.ui.graphics.drawscope.Stroke
 import androidx.compose.ui.layout.ContentScale
-import androidx.compose.ui.layout.layout
 import androidx.compose.ui.platform.LocalClipboardManager
 import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.text.AnnotatedString
@@ -50,36 +48,28 @@ import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.unit.Dp
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
-import androidx.compose.ui.zIndex
 import coil.compose.AsyncImage
 import coil.request.ImageRequest
 
 private const val ME_BASE_URL = "https://raw.githubusercontent.com/khaiwilsan676-alt/Me-chat/main/"
 
-private const val ME_TOP_BG_URL =
-    "${ME_BASE_URL}public/file_000000006c9c8211a0e9c5de09468690.png"
-private const val VIP_BANNER_URL =
-    "https://raw.githubusercontent.com/khaiwilsan676-alt/Khai-dev/main/public/IMG_20261210_135925.png"
-private const val COINS_ICON_URL =
-    "${ME_BASE_URL}public/IMG_20261206_220642.png"
-private const val BEANS_ICON_URL =
-    "${ME_BASE_URL}public/IMG_20261206_220706.png"
-
+private const val WALLET_ICON_URL =
+    "${ME_BASE_URL}public/IMG_20261223_205923.png"
 private const val LEVEL_ICON_URL =
-    "${ME_BASE_URL}public/IMG_20261206_221405.png"
-private const val STORE_ICON_URL =
-    "${ME_BASE_URL}public/IMG_20261206_221425.png"
+    "${ME_BASE_URL}public/IMG_20261223_210200.png"
 private const val MEDAL_ICON_URL =
-    "${ME_BASE_URL}public/IMG_20261206_221450.png"
-private const val TASK_ICON_URL =
-    "${ME_BASE_URL}public/IMG_20261206_221508.png"
+    "${ME_BASE_URL}public/IMG_20261223_210225.png"
+private const val DRESS_ICON_URL =
+    "${ME_BASE_URL}public/IMG_20261223_210311.png"
+private const val BAG_ICON_URL =
+    "${ME_BASE_URL}public/IMG_20261223_210253.png"
 
 private val MePageBackground = Color(0xFFF6F6F8)
 
 @Composable
 fun MePage(
     userName: String = "Shubh",
-    userId: String = "563021252",
+    userId: String = "777777",
     avatarUrl: String? = null,
     isMale: Boolean = true,
     friendsCount: Int = 0,
@@ -90,9 +80,12 @@ fun MePage(
     onVipClick: () -> Unit = {},
     onCoinsClick: () -> Unit = {},
     onBeansClick: () -> Unit = {},
+    onWalletClick: () -> Unit = onCoinsClick,
     onLevelClick: () -> Unit = {},
     onStoreClick: () -> Unit = {},
     onMedalClick: () -> Unit = {},
+    onDressClick: () -> Unit = onStoreClick,
+    onBagClick: () -> Unit = {},
     onTaskClick: () -> Unit = {},
     onHostCenterClick: () -> Unit = {},
     onInviteFriendsClick: () -> Unit = {},
@@ -108,11 +101,6 @@ fun MePage(
             .fillMaxSize()
             .background(MePageBackground)
     ) {
-        // Homepage wali top background image smoothly mixed into page background
-        MeTopBlendedBackground(
-            modifier = Modifier.align(Alignment.TopCenter)
-        )
-
         Column(
             modifier = Modifier
                 .fillMaxSize()
@@ -121,169 +109,138 @@ fun MePage(
                 .padding(horizontal = 14.dp)
                 .padding(bottom = 18.dp)
         ) {
-            // Top right edit pencil icon
-            Box(
+            Spacer(modifier = Modifier.height(16.dp))
+
+            // Left-aligned User Avatar + Name / Gender / Flag + ID
+            Row(
                 modifier = Modifier
                     .fillMaxWidth()
-                    .padding(top = 10.dp),
-                contentAlignment = Alignment.CenterEnd
-            ) {
-                EditPencilIconButton(onClick = onEditProfileClick)
-            }
-
-            // Centered User Avatar + Name / Gender / Flag + ID
-            Column(
-                modifier = Modifier.fillMaxWidth(),
-                horizontalAlignment = Alignment.CenterHorizontally
+                    .padding(horizontal = 4.dp),
+                verticalAlignment = Alignment.CenterVertically
             ) {
                 MeAvatarCircle(avatarUrl = avatarUrl)
 
-                Spacer(modifier = Modifier.height(8.dp))
+                Spacer(modifier = Modifier.width(14.dp))
 
-                // Name + Gender Tag + Country Flag
-                Row(
-                    verticalAlignment = Alignment.CenterVertically,
-                    horizontalArrangement = Arrangement.spacedBy(6.dp)
+                Column(
+                    verticalArrangement = Arrangement.Center
                 ) {
-                    Text(
-                        text = userName,
-                        fontSize = 20.sp,
-                        fontWeight = FontWeight.ExtraBold,
-                        color = Color(0xFF141414)
-                    )
+                    // Name + Gender Tag + Country Flag
+                    Row(
+                        verticalAlignment = Alignment.CenterVertically,
+                        horizontalArrangement = Arrangement.spacedBy(6.dp)
+                    ) {
+                        Text(
+                            text = userName,
+                            fontSize = 20.sp,
+                            fontWeight = FontWeight.ExtraBold,
+                            color = Color(0xFF141414)
+                        )
 
-                    GenderBadge(isMale = isMale)
-                    IndiaFlagBadge()
-                }
+                        GenderBadge(isMale = isMale)
+                        IndiaFlagBadge()
+                    }
 
-                Spacer(modifier = Modifier.height(4.dp))
+                    Spacer(modifier = Modifier.height(4.dp))
 
-                // ID + Copy icon
-                Row(
-                    verticalAlignment = Alignment.CenterVertically,
-                    horizontalArrangement = Arrangement.spacedBy(5.dp),
-                    modifier = Modifier
-                        .clip(RoundedCornerShape(6.dp))
-                        .clickable {
-                            clipboardManager.setText(AnnotatedString(userId))
-                            Toast.makeText(context, "ID Copied", Toast.LENGTH_SHORT).show()
-                        }
-                        .padding(horizontal = 6.dp, vertical = 2.dp)
-                ) {
-                    Text(
-                        text = "ID:$userId",
-                        fontSize = 13.sp,
-                        fontWeight = FontWeight.Medium,
-                        color = Color(0xFF444444)
-                    )
-                    CopySmallIcon()
+                    // ID + Copy icon
+                    Row(
+                        verticalAlignment = Alignment.CenterVertically,
+                        horizontalArrangement = Arrangement.spacedBy(5.dp),
+                        modifier = Modifier
+                            .clip(RoundedCornerShape(6.dp))
+                            .clickable {
+                                clipboardManager.setText(AnnotatedString(userId))
+                                Toast.makeText(context, "ID Copied", Toast.LENGTH_SHORT).show()
+                            }
+                            .padding(vertical = 2.dp)
+                    ) {
+                        Text(
+                            text = "ID:$userId",
+                            fontSize = 13.sp,
+                            fontWeight = FontWeight.Medium,
+                            color = Color(0xFF444444)
+                        )
+                        CopySmallIcon()
+                    }
                 }
             }
 
-            Spacer(modifier = Modifier.height(14.dp))
+            Spacer(modifier = Modifier.height(18.dp))
 
-            // Friends / Following / Followers / Visitors Row
+            // Fans / Following / Visitors Row
             Row(
                 modifier = Modifier
                     .fillMaxWidth()
                     .padding(vertical = 4.dp),
                 verticalAlignment = Alignment.CenterVertically
             ) {
-                StatCounterItem(count = friendsCount, label = "Friends", modifier = Modifier.weight(1f))
+                StatCounterItem(count = followersCount, label = "Fans", modifier = Modifier.weight(1f))
                 StatVerticalDivider()
                 StatCounterItem(count = followingCount, label = "Following", modifier = Modifier.weight(1f))
-                StatVerticalDivider()
-                StatCounterItem(count = followersCount, label = "Followers", modifier = Modifier.weight(1f))
                 StatVerticalDivider()
                 StatCounterItem(count = visitorsCount, label = "Visitors", modifier = Modifier.weight(1f))
             }
 
-            Spacer(modifier = Modifier.height(8.dp))
+            Spacer(modifier = Modifier.height(16.dp))
 
-            // VIP Banner (5dp extra upar)
-            VipImageBanner(
-                onClick = onVipClick,
-                modifier = Modifier
-                    .fillMaxWidth()
-                    .negativeTopOffset(5.dp)
-                    .zIndex(1f)
-            )
-
-            Spacer(modifier = Modifier.height(10.dp))
-
-            // Green (Coins) & Red (Beans) Cards in one row (5dp upar VIP banner ki taraf)
-            Row(
-                modifier = Modifier
-                    .fillMaxWidth()
-                    .negativeTopOffset(5.dp)
-                    .zIndex(2f),
-                horizontalArrangement = Arrangement.spacedBy(10.dp)
-            ) {
-                CurrencyShowcaseCard(
-                    iconUrl = COINS_ICON_URL,
-                    amountText = "0",
-                    gradientColors = listOf(
-                        Color(0xFF33A929),
-                        Color(0xFF1A821F),
-                        Color(0xFF0E6416)
-                    ),
-                    glowColor = Color(0x557CFF5E),
-                    borderColor = Color(0x887EE66F),
-                    modifier = Modifier.weight(1f),
-                    onClick = onCoinsClick
-                )
-
-                CurrencyShowcaseCard(
-                    iconUrl = BEANS_ICON_URL,
-                    amountText = "0",
-                    gradientColors = listOf(
-                        Color(0xFFC9444F),
-                        Color(0xFFA92D38),
-                        Color(0xFF881D26)
-                    ),
-                    glowColor = Color(0x44FF8892),
-                    borderColor = Color(0x88F08A92),
-                    modifier = Modifier.weight(1f),
-                    onClick = onBeansClick
-                )
-            }
-
-            Spacer(modifier = Modifier.height(12.dp))
-
-            // Level / Store / Medal / Task Card
-            Row(
+            // Wallet / Level / Medal / Dress / Bag Menu Card
+            Column(
                 modifier = Modifier
                     .fillMaxWidth()
                     .clip(RoundedCornerShape(16.dp))
                     .background(Color.White)
-                    .padding(vertical = 14.dp, horizontal = 6.dp),
-                horizontalArrangement = Arrangement.SpaceEvenly,
-                verticalAlignment = Alignment.CenterVertically
+                    .padding(vertical = 4.dp)
             ) {
-                QuickActionIconItem(
-                    label = "Level",
-                    iconUrl = LEVEL_ICON_URL,
+                MenuOptionRow(
+                    title = "Wallet",
+                    onClick = onWalletClick,
+                    leadingIcon = {
+                        MenuImageIcon(
+                            iconUrl = WALLET_ICON_URL,
+                            contentDescription = "Wallet"
+                        )
+                    }
+                )
+                MenuOptionRow(
+                    title = "Level",
                     onClick = onLevelClick,
-                    modifier = Modifier.weight(1f)
+                    leadingIcon = {
+                        MenuImageIcon(
+                            iconUrl = LEVEL_ICON_URL,
+                            contentDescription = "Level"
+                        )
+                    }
                 )
-                QuickActionIconItem(
-                    label = "Store",
-                    iconUrl = STORE_ICON_URL,
-                    onClick = onStoreClick,
-                    modifier = Modifier.weight(1f)
-                )
-                QuickActionIconItem(
-                    label = "Medal",
-                    iconUrl = MEDAL_ICON_URL,
+                MenuOptionRow(
+                    title = "Medal",
                     onClick = onMedalClick,
-                    modifier = Modifier.weight(1f)
+                    leadingIcon = {
+                        MenuImageIcon(
+                            iconUrl = MEDAL_ICON_URL,
+                            contentDescription = "Medal"
+                        )
+                    }
                 )
-                QuickActionIconItem(
-                    label = "Task",
-                    iconUrl = TASK_ICON_URL,
-                    showRedDot = true,
-                    onClick = onTaskClick,
-                    modifier = Modifier.weight(1f)
+                MenuOptionRow(
+                    title = "Dress",
+                    onClick = onDressClick,
+                    leadingIcon = {
+                        MenuImageIcon(
+                            iconUrl = DRESS_ICON_URL,
+                            contentDescription = "Dress"
+                        )
+                    }
+                )
+                MenuOptionRow(
+                    title = "Bag",
+                    onClick = onBagClick,
+                    leadingIcon = {
+                        MenuImageIcon(
+                            iconUrl = BAG_ICON_URL,
+                            contentDescription = "Bag"
+                        )
+                    }
                 )
             }
 
@@ -311,7 +268,7 @@ fun MePage(
 
             Spacer(modifier = Modifier.height(12.dp))
 
-            // Setting / Network Test / Help & Feedback / About Card
+            // Setting / Help & Feedback / About Card
             Column(
                 modifier = Modifier
                     .fillMaxWidth()
@@ -339,95 +296,25 @@ fun MePage(
     }
 }
 
-private fun Modifier.negativeTopOffset(amount: Dp): Modifier = this.layout { measurable, constraints ->
-    val placeable = measurable.measure(constraints)
-    val offsetPx = amount.roundToPx()
-    val newHeight = (placeable.height - offsetPx).coerceAtLeast(0)
-    layout(placeable.width, newHeight) {
-        placeable.placeRelative(0, -offsetPx)
-    }
-}
-
 @Composable
-private fun MeTopBlendedBackground(modifier: Modifier = Modifier) {
+private fun MenuImageIcon(
+    iconUrl: String,
+    contentDescription: String
+) {
     val context = LocalContext.current
-    val bgRequest = remember {
+    val request = remember(iconUrl) {
         ImageRequest.Builder(context)
-            .data(ME_TOP_BG_URL)
+            .data(iconUrl)
             .crossfade(false)
             .build()
     }
 
-    Box(
-        modifier = modifier
-            .fillMaxWidth()
-            .wrapContentHeight()
-    ) {
-        AsyncImage(
-            model = bgRequest,
-            contentDescription = null,
-            contentScale = ContentScale.FillWidth,
-            modifier = Modifier
-                .fillMaxWidth()
-                .wrapContentHeight()
-        )
-
-        // Smooth blend mixing top image naturally into background color
-        Box(
-            modifier = Modifier
-                .matchParentSize()
-                .background(
-                    Brush.verticalGradient(
-                        0.0f to Color.Transparent,
-                        0.32f to MePageBackground.copy(alpha = 0.14f),
-                        0.62f to MePageBackground.copy(alpha = 0.58f),
-                        0.85f to MePageBackground.copy(alpha = 0.90f),
-                        1.0f to MePageBackground
-                    )
-                )
-        )
-    }
-}
-
-@Composable
-private fun EditPencilIconButton(onClick: () -> Unit) {
-    Box(
-        modifier = Modifier
-            .size(34.dp)
-            .clip(CircleShape)
-            .clickable(onClick = onClick),
-        contentAlignment = Alignment.Center
-    ) {
-        Canvas(modifier = Modifier.size(24.dp)) {
-            val w = size.width
-            val h = size.height
-            val strokeColor = Color(0xFF1C1C1C)
-            val stroke = Stroke(width = w * 0.085f, cap = StrokeCap.Round, join = StrokeJoin.Round)
-
-            // Curved outer loop like screenshot
-            drawArc(
-                color = strokeColor,
-                startAngle = 15f,
-                sweepAngle = 250f,
-                useCenter = false,
-                topLeft = Offset(w * 0.08f, h * 0.14f),
-                size = Size(w * 0.78f, h * 0.78f),
-                style = stroke
-            )
-
-            // Diagonal pencil body
-            val pencilPath = Path().apply {
-                moveTo(w * 0.44f, h * 0.62f)
-                lineTo(w * 0.80f, h * 0.22f)
-                quadraticTo(w * 0.88f, h * 0.14f, w * 0.93f, h * 0.22f)
-                quadraticTo(w * 0.96f, h * 0.28f, w * 0.89f, h * 0.35f)
-                lineTo(w * 0.56f, h * 0.70f)
-                lineTo(w * 0.40f, h * 0.72f)
-                close()
-            }
-            drawPath(path = pencilPath, color = strokeColor, style = stroke)
-        }
-    }
+    AsyncImage(
+        model = request,
+        contentDescription = contentDescription,
+        contentScale = ContentScale.Fit,
+        modifier = Modifier.size(24.dp)
+    )
 }
 
 @Composable
@@ -637,208 +524,6 @@ private fun StatVerticalDivider() {
 }
 
 @Composable
-private fun VipImageBanner(
-    onClick: () -> Unit,
-    modifier: Modifier = Modifier
-) {
-    val context = LocalContext.current
-    val request = remember {
-        ImageRequest.Builder(context)
-            .data(VIP_BANNER_URL)
-            .crossfade(false)
-            .build()
-    }
-
-    Box(
-        modifier = modifier
-            .wrapContentHeight()
-            .clip(RoundedCornerShape(12.dp))
-            .clickable(onClick = onClick)
-    ) {
-        AsyncImage(
-            model = request,
-            contentDescription = "VIP Banner",
-            contentScale = ContentScale.FillWidth,
-            modifier = Modifier
-                .fillMaxWidth()
-                .wrapContentHeight()
-        )
-    }
-}
-
-@Composable
-private fun CurrencyShowcaseCard(
-    iconUrl: String,
-    amountText: String,
-    gradientColors: List<Color>,
-    glowColor: Color,
-    borderColor: Color,
-    modifier: Modifier = Modifier,
-    onClick: () -> Unit
-) {
-    val context = LocalContext.current
-    val shape = RoundedCornerShape(14.dp)
-    val iconRequest = remember(iconUrl) {
-        ImageRequest.Builder(context)
-            .data(iconUrl)
-            .crossfade(false)
-            .build()
-    }
-
-    Box(
-        modifier = modifier
-            .height(56.dp)
-            .shadow(3.dp, shape)
-            .clip(shape)
-            .background(Brush.linearGradient(colors = gradientColors))
-            .border(1.dp, borderColor, shape)
-            .clickable(onClick = onClick)
-    ) {
-        // Subtle glossy diagonal glow & geometric lattice watermark matching 2nd image
-        Canvas(modifier = Modifier.fillMaxSize()) {
-            val w = size.width
-            val h = size.height
-
-            // Soft diagonal radial highlight
-            drawCircle(
-                brush = Brush.radialGradient(
-                    colors = listOf(glowColor, Color.Transparent),
-                    center = Offset(w * 0.62f, h * 0.35f),
-                    radius = w * 0.55f
-                ),
-                radius = w * 0.55f,
-                center = Offset(w * 0.62f, h * 0.35f)
-            )
-
-            // Subtle Islamic/floral diamond lattice pattern
-            val patternColor = Color.White.copy(alpha = 0.08f)
-            val patternStroke = Stroke(width = 1.dp.toPx())
-            val cell = 20.dp.toPx()
-            var x = -cell
-            while (x < w + cell) {
-                var y = -cell
-                while (y < h + cell) {
-                    val diamond = Path().apply {
-                        moveTo(x, y - cell * 0.45f)
-                        lineTo(x + cell * 0.45f, y)
-                        lineTo(x, y + cell * 0.45f)
-                        lineTo(x - cell * 0.45f, y)
-                        close()
-                    }
-                    drawPath(path = diamond, color = patternColor, style = patternStroke)
-                    drawCircle(
-                        color = patternColor,
-                        radius = cell * 0.22f,
-                        center = Offset(x, y),
-                        style = patternStroke
-                    )
-                    y += cell
-                }
-                x += cell
-            }
-
-            // Glossy top inner sheen
-            drawRect(
-                brush = Brush.verticalGradient(
-                    colors = listOf(Color.White.copy(alpha = 0.16f), Color.Transparent),
-                    startY = 0f,
-                    endY = h * 0.38f
-                )
-            )
-        }
-
-        Row(
-            modifier = Modifier
-                .fillMaxSize()
-                .padding(horizontal = 12.dp),
-            verticalAlignment = Alignment.CenterVertically,
-            horizontalArrangement = Arrangement.SpaceBetween
-        ) {
-            Row(
-                verticalAlignment = Alignment.CenterVertically,
-                horizontalArrangement = Arrangement.spacedBy(8.dp)
-            ) {
-                AsyncImage(
-                    model = iconRequest,
-                    contentDescription = null,
-                    contentScale = ContentScale.Fit,
-                    modifier = Modifier.size(30.dp)
-                )
-
-                Text(
-                    text = amountText,
-                    fontSize = 19.sp,
-                    fontWeight = FontWeight.ExtraBold,
-                    color = Color(0xFFFFDE34)
-                )
-            }
-
-            // Clean white arrow matching 2nd image
-            ChevronRightIcon(
-                color = Color.White.copy(alpha = 0.92f),
-                size = 14.dp,
-                strokeWidth = 1.8.dp
-            )
-        }
-    }
-}
-
-@Composable
-private fun QuickActionIconItem(
-    label: String,
-    iconUrl: String,
-    showRedDot: Boolean = false,
-    onClick: () -> Unit,
-    modifier: Modifier = Modifier
-) {
-    val context = LocalContext.current
-    val request = remember(iconUrl) {
-        ImageRequest.Builder(context)
-            .data(iconUrl)
-            .crossfade(false)
-            .build()
-    }
-
-    Column(
-        modifier = modifier
-            .clip(RoundedCornerShape(10.dp))
-            .clickable(onClick = onClick)
-            .padding(vertical = 2.dp),
-        horizontalAlignment = Alignment.CenterHorizontally
-    ) {
-        Box(modifier = Modifier.size(46.dp)) {
-            AsyncImage(
-                model = request,
-                contentDescription = label,
-                contentScale = ContentScale.Fit,
-                modifier = Modifier
-                    .size(42.dp)
-                    .align(Alignment.Center)
-            )
-            if (showRedDot) {
-                Box(
-                    modifier = Modifier
-                        .size(9.dp)
-                        .align(Alignment.TopEnd)
-                        .clip(CircleShape)
-                        .background(Color(0xFFE53935))
-                        .border(1.dp, Color.White, CircleShape)
-                )
-            }
-        }
-
-        Spacer(modifier = Modifier.height(5.dp))
-
-        Text(
-            text = label,
-            fontSize = 13.sp,
-            fontWeight = FontWeight.Medium,
-            color = Color(0xFF222222)
-        )
-    }
-}
-
-@Composable
 private fun MenuOptionRow(
     title: String,
     onClick: () -> Unit,
@@ -919,7 +604,6 @@ private fun HostCenterIcon() {
             close()
         }
         drawPath(path = body, color = purple)
-        // Small star badge on right
         drawCircle(color = Color(0xFF9C5DE0), radius = w * 0.16f, center = Offset(w * 0.78f, h * 0.72f))
     }
 }
@@ -938,7 +622,6 @@ private fun InviteFriendsIcon() {
             close()
         }
         drawPath(path = body, color = blue)
-        // Share arrow on bottom-right
         val arrow = Path().apply {
             moveTo(w * 0.68f, h * 0.72f)
             lineTo(w * 0.92f, h * 0.72f)
@@ -976,36 +659,6 @@ private fun SettingOutlineIcon() {
 }
 
 @Composable
-private fun NetworkTestOutlineIcon() {
-    Canvas(modifier = Modifier.size(20.dp)) {
-        val w = size.width
-        val h = size.height
-        val color = Color(0xFF2B2B2B)
-        val stroke = Stroke(width = 1.5.dp.toPx(), cap = StrokeCap.Round)
-        drawCircle(color = color, radius = w * 0.42f, center = Offset(w * 0.50f, h * 0.50f), style = stroke)
-        drawArc(
-            color = color,
-            startAngle = 215f,
-            sweepAngle = 110f,
-            useCenter = false,
-            topLeft = Offset(w * 0.24f, h * 0.30f),
-            size = Size(w * 0.52f, h * 0.46f),
-            style = stroke
-        )
-        drawArc(
-            color = color,
-            startAngle = 220f,
-            sweepAngle = 100f,
-            useCenter = false,
-            topLeft = Offset(w * 0.34f, h * 0.44f),
-            size = Size(w * 0.32f, h * 0.32f),
-            style = stroke
-        )
-        drawCircle(color = color, radius = w * 0.055f, center = Offset(w * 0.50f, h * 0.66f))
-    }
-}
-
-@Composable
 private fun HelpOutlineIcon() {
     Canvas(modifier = Modifier.size(20.dp)) {
         val w = size.width
@@ -1028,7 +681,6 @@ private fun HelpOutlineIcon() {
             close()
         }
         drawPath(path = bubble, color = color, style = stroke)
-        // Question mark
         drawArc(
             color = color,
             startAngle = 195f,
