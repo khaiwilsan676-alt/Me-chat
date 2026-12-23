@@ -47,9 +47,9 @@ import androidx.compose.ui.unit.sp
 private val MessagePageBackground = Color(0xFFF2F3F5)
 private val MessageTopPastelBrush = Brush.horizontalGradient(
     colorStops = arrayOf(
-        0.0f to Color(0xFF91DDB3),
-        0.48f to Color(0xFFDCE6E0),
-        1.0f to Color(0xFFC5A3DC)
+        0.0f to Color(0xFF70C894),
+        0.48f to Color(0xFFC6D2CA),
+        1.0f to Color(0xFFA982C6)
     )
 )
 private val MessageTopPastelBrushFade = Brush.verticalGradient(
