@@ -44,7 +44,7 @@ import androidx.compose.ui.unit.Dp
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 
-private val MessagePageBackground = Color(0xFFF6F6F8)
+private val MessagePageBackground = Color(0xFFF2F3F5)
 private val MessageTopYellowBlendBrush = Brush.verticalGradient(
     colorStops = arrayOf(
         0.0f to Color(0xFFFFDE59),
