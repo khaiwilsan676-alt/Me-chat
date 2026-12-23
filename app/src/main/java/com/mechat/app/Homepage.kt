@@ -262,6 +262,10 @@ private val ColorlessFilter = ColorFilter.colorMatrix(
     ColorMatrix().apply { setToSaturation(0f) }
 )
 
+private val SelectedTabDarkerFilter = ColorFilter.colorMatrix(
+    ColorMatrix().apply { setToScale(0.92f, 0.92f, 0.92f, 1f) }
+)
+
 private val BottomBarBackgroundColor = Color.White
 private val BottomSelectedColor = Color(0xFF181613)
 private val BottomUnselectedColor = Color(0xFF555555)
@@ -638,7 +642,7 @@ private fun BottomImageNavItem(
                 model = imageRequest,
                 contentDescription = tab.label,
                 contentScale = ContentScale.Fit,
-                colorFilter = if (selected) null else ColorlessFilter,
+                colorFilter = if (selected) SelectedTabDarkerFilter else ColorlessFilter,
                 alpha = if (selected) 1f else 0.72f,
                 modifier = Modifier
                     .size(34.dp)
