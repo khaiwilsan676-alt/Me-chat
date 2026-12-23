@@ -94,9 +94,9 @@ private const val ROOM_CARD_IMAGE_URL =
 private val PageBackgroundColor = Color(0xFFF2F3F5)
 private val TopPastelHorizontalBrush = Brush.horizontalGradient(
     colorStops = arrayOf(
-        0.0f to Color(0xFFC5F7DB),
-        0.48f to Color(0xFFF3F8F6),
-        1.0f to Color(0xFFE7CCFF)
+        0.0f to Color(0xFF91DDB3),
+        0.48f to Color(0xFFDCE6E0),
+        1.0f to Color(0xFFC5A3DC)
     )
 )
 private val TopPastelVerticalFadeBrush = Brush.verticalGradient(
@@ -642,7 +642,7 @@ private fun BottomImageNavItem(
                 model = imageRequest,
                 contentDescription = tab.label,
                 contentScale = ContentScale.Fit,
-                colorFilter = if (selected) SelectedTabDarkerFilter else ColorlessFilter,
+                colorFilter = if (selected) null else ColorlessFilter,
                 alpha = if (selected) 1f else 0.72f,
                 modifier = Modifier
                     .size(34.dp)
