@@ -94,9 +94,9 @@ private const val ROOM_CARD_IMAGE_URL =
 private val PageBackgroundColor = Color(0xFFF2F3F5)
 private val TopPastelHorizontalBrush = Brush.horizontalGradient(
     colorStops = arrayOf(
-        0.0f to Color(0xFF70C894),
-        0.48f to Color(0xFFC6D2CA),
-        1.0f to Color(0xFFA982C6)
+        0.0f to Color(0xFF4FAF7A),
+        0.48f to Color(0xFFADBDB2),
+        1.0f to Color(0xFF8D65B3)
     )
 )
 private val TopPastelVerticalFadeBrush = Brush.verticalGradient(
