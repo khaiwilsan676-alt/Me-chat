@@ -48,7 +48,7 @@ jobs:
       - name: Upload Edits APK
         uses: actions/upload-artifact@v4
         with:
-          name: Edits-video-editor-debug-apk
+          name: Clipora-video-editor-debug-apk
           path: edits/build/outputs/apk/debug/edits-debug.apk
           if-no-files-found: error
           retention-days: 14
