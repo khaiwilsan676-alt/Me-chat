@@ -1,6 +1,5 @@
 package com.edits.app
 
-import android.graphics.BitmapFactory
 import androidx.compose.foundation.Canvas
 import androidx.compose.foundation.Image
 import androidx.compose.foundation.background
@@ -37,7 +36,6 @@ import androidx.compose.material3.IconButton
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
-import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
@@ -51,15 +49,14 @@ import androidx.compose.ui.geometry.Offset
 import androidx.compose.ui.geometry.Size
 import androidx.compose.ui.graphics.Brush
 import androidx.compose.ui.graphics.Color
-import androidx.compose.ui.graphics.ImageBitmap
 import androidx.compose.ui.graphics.Path
 import androidx.compose.ui.graphics.SolidColor
 import androidx.compose.ui.graphics.StrokeCap
-import androidx.compose.ui.graphics.asImageBitmap
 import androidx.compose.ui.graphics.drawscope.Stroke
 import androidx.compose.ui.graphics.drawscope.rotate
 import androidx.compose.ui.graphics.vector.ImageVector
 import androidx.compose.ui.layout.ContentScale
+import androidx.compose.ui.res.painterResource
 import androidx.compose.ui.text.SpanStyle
 import androidx.compose.ui.text.TextStyle
 import androidx.compose.ui.text.buildAnnotatedString
@@ -72,18 +69,12 @@ import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.text.withStyle
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
-import kotlinx.coroutines.Dispatchers
-import kotlinx.coroutines.withContext
-import java.net.URL
 
 private val LoginAccent = Color(0xFF4DFF1A)
 private val LoginAccentBright = Color(0xFF7BFF00)
 private val LoginBackground = Color(0xFF020502)
 private val LoginFieldBg = Color(0xCC0A110A)
 private val LoginMutedText = Color(0xFFA0A8A0)
-private val LogoUrl =
-    "https://raw.githubusercontent.com/khaiwilsan676-alt/Me-chat/main/public/file_00000000fa8c91fab0f90c32a7c474f6.png"
-
 /**
  * Standalone Edits sign-in screen.
  *
@@ -103,18 +94,6 @@ fun LoginScreen(
     var password by remember { mutableStateOf("") }
     var passwordVisible by remember { mutableStateOf(false) }
     var error by remember { mutableStateOf<String?>(null) }
-    var logoBitmap by remember { mutableStateOf<ImageBitmap?>(null) }
-
-    LaunchedEffect(LogoUrl) {
-        logoBitmap = withContext(Dispatchers.IO) {
-            runCatching {
-                URL(LogoUrl).openStream().use { stream ->
-                    BitmapFactory.decodeStream(stream)?.asImageBitmap()
-                }
-            }.getOrNull()
-        }
-    }
-
     Box(
         modifier = modifier
             .fillMaxSize()
@@ -138,16 +117,14 @@ fun LoginScreen(
                 modifier = Modifier.size(152.dp),
                 contentAlignment = Alignment.Center
             ) {
-                if (logoBitmap != null) {
-                    Image(
-                        bitmap = logoBitmap!!,
-                        contentDescription = "App Logo",
-                        modifier = Modifier
-                            .fillMaxSize()
-                            .clip(RoundedCornerShape(12.dp)),
-                        contentScale = ContentScale.Fit
-                    )
-                }
+                Image(
+                    painter = painterResource(id = R.drawable.clipora_logo),
+                    contentDescription = "Clipora App Logo",
+                    modifier = Modifier
+                        .fillMaxSize()
+                        .clip(RoundedCornerShape(12.dp)),
+                    contentScale = ContentScale.Fit
+                )
             }
 
             Spacer(Modifier.height(4.dp))
