@@ -11,7 +11,6 @@ import androidx.compose.foundation.Canvas
 import androidx.compose.foundation.background
 import androidx.compose.foundation.border
 import androidx.compose.foundation.clickable
-import androidx.compose.foundation.horizontalScroll
 import androidx.compose.foundation.interaction.MutableInteractionSource
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
@@ -102,6 +101,21 @@ private val TopImageBottomMixBrush = Brush.verticalGradient(
     )
 )
 
+// Popular / New pill tabs styling (exact same glossy gold & dark pill)
+private val SelectedGoldPillBrush = Brush.horizontalGradient(
+    colorStops = arrayOf(
+        0.0f to Color(0xFFD5A645),
+        0.22f to Color(0xFFE7C568),
+        0.48f to Color(0xFFFFF4BC),
+        0.74f to Color(0xFFE5BF5E),
+        1.0f to Color(0xFFD29F3A)
+    )
+)
+private val SelectedGoldPillBorder = Color(0xFFFFF3C4)
+private val SelectedGoldPillText = Color(0xFF231D12)
+private val UnselectedDarkPillBg = Color(0xFF42392C)
+private val UnselectedDarkPillText = Color(0xFFD0CEC9)
+
 private data class MainTab(
     val label: String,
     val imageUrl: String
@@ -111,23 +125,6 @@ private val tabs = listOf(
     MainTab("Home", "${BASE_ICON_URL}public/IMG_20261223_210754.png"),
     MainTab("Message", "${BASE_ICON_URL}public/IMG_20261223_210732.png"),
     MainTab("Me", "${BASE_ICON_URL}public/IMG_20261223_210706.png")
-)
-
-private data class CountryTab(
-    val code: String,
-    val name: String
-)
-
-private val countryTabs = listOf(
-    CountryTab("IN", "India"),
-    CountryTab("PK", "Pakistan"),
-    CountryTab("BD", "Bangladesh"),
-    CountryTab("NP", "Nepal"),
-    CountryTab("AE", "UAE"),
-    CountryTab("SA", "Saudi"),
-    CountryTab("ID", "Indonesia"),
-    CountryTab("US", "USA"),
-    CountryTab("GB", "UK")
 )
 
 private data class HomeRoomItem(
@@ -334,7 +331,7 @@ fun Homepage() {
             } else {
                 // Top background image (thodi dim + background ke saath mixed + bottom 5% smooth fade)
                 // Saare top icons iske upar hi rahenge, kuch niche push nahi hoga
-                if (pagerState.currentPage in 0..2) {
+                if (pagerState.currentPage == 0) {
                     Box(
                         modifier = Modifier
                             .fillMaxWidth()
@@ -351,7 +348,7 @@ fun Homepage() {
                             model = topBgRequest,
                             contentDescription = null,
                             contentScale = ContentScale.Crop,
-                            alpha = 1f,
+                            alpha = 0.68f,
                             modifier = Modifier.matchParentSize()
                         )
 
@@ -922,10 +919,9 @@ private fun HomeContent(
         return
     }
 
-    var selectedCountryIndex by remember { mutableIntStateOf(0) }
-    val selectedCountryCode = countryTabs[selectedCountryIndex].code
-    val displayRooms = remember(selectedCountryCode) {
-        sampleRooms.map { it.copy(countryCode = selectedCountryCode) }
+    var selectedFilterIndex by remember { mutableIntStateOf(0) } // 0 = Popular, 1 = New
+    val displayRooms = remember(selectedFilterIndex) {
+        if (selectedFilterIndex == 0) sampleRooms else sampleRooms.reversed()
     }
 
     Column(
@@ -964,11 +960,10 @@ private fun HomeContent(
             )
         }
 
-        // Slide-scroll Country Pills (turns yellow on click)
-        CountryPillTabsRow(
-            countries = countryTabs,
-            selectedIndex = selectedCountryIndex,
-            onSelect = { selectedCountryIndex = it }
+        // Popular / New Pill Tabs (same-to-same gold & dark pill)
+        PopularNewPillTabsRow(
+            selectedIndex = selectedFilterIndex,
+            onSelect = { selectedFilterIndex = it }
         )
 
         // Square Room Cards Grid:
@@ -985,6 +980,89 @@ private fun HomeContent(
                 .navigationBarsPadding()
                 .height(104.dp)
         )
+    }
+}
+
+@Composable
+private fun PopularNewPillTabsRow(
+    selectedIndex: Int,
+    onSelect: (Int) -> Unit
+) {
+    val pillShape = RoundedCornerShape(50)
+    val popularInteraction = remember { MutableInteractionSource() }
+    val newInteraction = remember { MutableInteractionSource() }
+    val popularSelected = selectedIndex == 0
+    val newSelected = selectedIndex == 1
+
+    Row(
+        modifier = Modifier
+            .fillMaxWidth()
+            .padding(vertical = 4.dp),
+        horizontalArrangement = Arrangement.spacedBy(10.dp),
+        verticalAlignment = Alignment.CenterVertically
+    ) {
+        // Popular Pill
+        Row(
+            modifier = Modifier
+                .clip(pillShape)
+                .then(
+                    if (popularSelected) {
+                        Modifier
+                            .background(SelectedGoldPillBrush, pillShape)
+                            .border(1.dp, SelectedGoldPillBorder, pillShape)
+                    } else {
+                        Modifier.background(UnselectedDarkPillBg, pillShape)
+                    }
+                )
+                .clickable(
+                    interactionSource = popularInteraction,
+                    indication = null
+                ) { onSelect(0) }
+                .padding(horizontal = 20.dp, vertical = 8.dp),
+            verticalAlignment = Alignment.CenterVertically,
+            horizontalArrangement = Arrangement.spacedBy(5.dp)
+        ) {
+            Text(
+                text = "🔥",
+                fontSize = 15.sp
+            )
+            Text(
+                text = "Popular",
+                fontSize = 14.5.sp,
+                fontWeight = FontWeight.Bold,
+                color = if (popularSelected) SelectedGoldPillText else UnselectedDarkPillText,
+                maxLines = 1
+            )
+        }
+
+        // New Pill
+        Box(
+            modifier = Modifier
+                .clip(pillShape)
+                .then(
+                    if (newSelected) {
+                        Modifier
+                            .background(SelectedGoldPillBrush, pillShape)
+                            .border(1.dp, SelectedGoldPillBorder, pillShape)
+                    } else {
+                        Modifier.background(UnselectedDarkPillBg, pillShape)
+                    }
+                )
+                .clickable(
+                    interactionSource = newInteraction,
+                    indication = null
+                ) { onSelect(1) }
+                .padding(horizontal = 20.dp, vertical = 8.dp),
+            contentAlignment = Alignment.Center
+        ) {
+            Text(
+                text = "New",
+                fontSize = 14.5.sp,
+                fontWeight = FontWeight.Bold,
+                color = if (newSelected) SelectedGoldPillText else UnselectedDarkPillText,
+                maxLines = 1
+            )
+        }
     }
 }
 
@@ -1187,63 +1265,6 @@ private fun SquareRoomCard(
 }
 
 @Composable
-private fun CountryPillTabsRow(
-    countries: List<CountryTab>,
-    selectedIndex: Int,
-    onSelect: (Int) -> Unit
-) {
-    val scrollState = rememberScrollState()
-
-    Row(
-        modifier = Modifier
-            .fillMaxWidth()
-            .horizontalScroll(scrollState)
-            .padding(vertical = 4.dp),
-        horizontalArrangement = Arrangement.spacedBy(8.dp),
-        verticalAlignment = Alignment.CenterVertically
-    ) {
-        countries.forEachIndexed { index, country ->
-            val selected = index == selectedIndex
-            val interactionSource = remember { MutableInteractionSource() }
-            val shape = RoundedCornerShape(50)
-
-            Row(
-                modifier = Modifier
-                    .clip(shape)
-                    .background(
-                        if (selected) Color(0xFFFFD84D) else Color(0xFFF3F4F6)
-                    )
-                    .border(
-                        width = if (selected) 1.5.dp else 1.dp,
-                        color = if (selected) Color(0xFFF0B400) else Color(0xFFE8EAEE),
-                        shape = shape
-                    )
-                    .clickable(
-                        interactionSource = interactionSource,
-                        indication = null
-                    ) { onSelect(index) }
-                    .padding(horizontal = 13.dp, vertical = 7.dp),
-                verticalAlignment = Alignment.CenterVertically,
-                horizontalArrangement = Arrangement.spacedBy(6.dp)
-            ) {
-                CountryFlagIcon(
-                    countryCode = country.code,
-                    width = 20.dp,
-                    height = 14.dp
-                )
-                Text(
-                    text = country.name,
-                    fontSize = 13.sp,
-                    fontWeight = if (selected) FontWeight.Bold else FontWeight.Medium,
-                    color = if (selected) Color(0xFF181613) else Color(0xFF6B707A),
-                    maxLines = 1
-                )
-            }
-        }
-    }
-}
-
-@Composable
 private fun AudioWaveIcon(
     color: Color,
     modifier: Modifier = Modifier
@@ -1274,113 +1295,6 @@ private fun AudioWaveIcon(
             size = Size(barWidth, h3),
             cornerRadius = radius
         )
-    }
-}
-
-@Composable
-private fun CountryFlagIcon(
-    countryCode: String,
-    width: Dp,
-    height: Dp
-) {
-    Canvas(
-        modifier = Modifier
-            .size(width = width, height = height)
-            .clip(RoundedCornerShape(2.5.dp))
-            .border(0.4.dp, Color(0x22000000), RoundedCornerShape(2.5.dp))
-    ) {
-        val w = size.width
-        val h = size.height
-
-        when (countryCode) {
-            "IN" -> {
-                drawRect(Color(0xFFFF9933), Offset(0f, 0f), Size(w, h / 3f))
-                drawRect(Color.White, Offset(0f, h / 3f), Size(w, h / 3f))
-                drawRect(Color(0xFF138808), Offset(0f, h * 2f / 3f), Size(w, h / 3f))
-                drawCircle(
-                    color = Color(0xFF000080),
-                    radius = h * 0.13f,
-                    center = Offset(w / 2f, h / 2f),
-                    style = Stroke(width = h * 0.055f)
-                )
-            }
-            "PK" -> {
-                drawRect(Color.White, Offset(0f, 0f), Size(w * 0.28f, h))
-                drawRect(Color(0xFF01411C), Offset(w * 0.28f, 0f), Size(w * 0.72f, h))
-                drawCircle(Color.White, radius = h * 0.22f, center = Offset(w * 0.62f, h * 0.50f))
-                drawCircle(Color(0xFF01411C), radius = h * 0.18f, center = Offset(w * 0.66f, h * 0.47f))
-            }
-            "BD" -> {
-                drawRect(Color(0xFF006A4E), Offset(0f, 0f), Size(w, h))
-                drawCircle(Color(0xFFF42A41), radius = h * 0.28f, center = Offset(w * 0.45f, h * 0.50f))
-            }
-            "NP" -> {
-                drawRect(Color.White, Offset(0f, 0f), Size(w, h))
-                val pennant = Path().apply {
-                    moveTo(w * 0.15f, h * 0.08f)
-                    lineTo(w * 0.78f, h * 0.45f)
-                    lineTo(w * 0.42f, h * 0.48f)
-                    lineTo(w * 0.85f, h * 0.92f)
-                    lineTo(w * 0.15f, h * 0.92f)
-                    close()
-                }
-                drawPath(pennant, color = Color(0xFFDC143C))
-                drawPath(pennant, color = Color(0xFF003893), style = Stroke(width = h * 0.07f))
-                drawCircle(Color.White, radius = h * 0.08f, center = Offset(w * 0.34f, h * 0.74f))
-            }
-            "AE" -> {
-                drawRect(Color(0xFF00732F), Offset(w * 0.26f, 0f), Size(w * 0.74f, h / 3f))
-                drawRect(Color.White, Offset(w * 0.26f, h / 3f), Size(w * 0.74f, h / 3f))
-                drawRect(Color.Black, Offset(w * 0.26f, h * 2f / 3f), Size(w * 0.74f, h / 3f))
-                drawRect(Color(0xFFFF0000), Offset(0f, 0f), Size(w * 0.26f, h))
-            }
-            "SA" -> {
-                drawRect(Color(0xFF006C35), Offset(0f, 0f), Size(w, h))
-                drawLine(
-                    color = Color.White,
-                    start = Offset(w * 0.22f, h * 0.42f),
-                    end = Offset(w * 0.78f, h * 0.42f),
-                    strokeWidth = h * 0.12f,
-                    cap = StrokeCap.Round
-                )
-                drawLine(
-                    color = Color.White,
-                    start = Offset(w * 0.26f, h * 0.66f),
-                    end = Offset(w * 0.74f, h * 0.66f),
-                    strokeWidth = h * 0.07f,
-                    cap = StrokeCap.Round
-                )
-            }
-            "ID" -> {
-                drawRect(Color(0xFFCE1126), Offset(0f, 0f), Size(w, h / 2f))
-                drawRect(Color.White, Offset(0f, h / 2f), Size(w, h / 2f))
-            }
-            "US" -> {
-                val stripeH = h / 7f
-                for (i in 0 until 7) {
-                    drawRect(
-                        color = if (i % 2 == 0) Color(0xFFB22234) else Color.White,
-                        topLeft = Offset(0f, i * stripeH),
-                        size = Size(w, stripeH)
-                    )
-                }
-                drawRect(Color(0xFF3C3B6E), Offset(0f, 0f), Size(w * 0.44f, h * 0.56f))
-            }
-            "GB" -> {
-                drawRect(Color(0xFF012169), Offset(0f, 0f), Size(w, h))
-                drawLine(Color.White, Offset(0f, 0f), Offset(w, h), strokeWidth = h * 0.20f)
-                drawLine(Color.White, Offset(w, 0f), Offset(0f, h), strokeWidth = h * 0.20f)
-                drawLine(Color(0xFFC8102E), Offset(0f, 0f), Offset(w, h), strokeWidth = h * 0.09f)
-                drawLine(Color(0xFFC8102E), Offset(w, 0f), Offset(0f, h), strokeWidth = h * 0.09f)
-                drawRect(Color.White, Offset(w * 0.40f, 0f), Size(w * 0.20f, h))
-                drawRect(Color.White, Offset(0f, h * 0.36f), Size(w, h * 0.28f))
-                drawRect(Color(0xFFC8102E), Offset(w * 0.44f, 0f), Size(w * 0.12f, h))
-                drawRect(Color(0xFFC8102E), Offset(0f, h * 0.42f), Size(w, h * 0.16f))
-            }
-            else -> {
-                drawRect(Color(0xFFE0E0E0), Offset(0f, 0f), Size(w, h))
-            }
-        }
     }
 }
 
