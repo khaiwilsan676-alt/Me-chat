@@ -81,6 +81,8 @@ import kotlinx.coroutines.launch
 
 private const val BASE_ICON_URL = "https://raw.githubusercontent.com/khaiwilsan676-alt/Me-chat/main/"
 
+private const val TOP_BG_IMAGE_URL =
+    "${BASE_ICON_URL}public/file_000000001b9492118d6c52bee33a99b1.png"
 private const val BANNER_IMAGE_URL =
     "${BASE_ICON_URL}public/file_000000003f988211b4d722b81c32d3da.png"
 private const val RICH_CARD_IMAGE_URL =
@@ -90,20 +92,12 @@ private const val CHARM_CARD_IMAGE_URL =
 private const val ROOM_CARD_IMAGE_URL =
     "${BASE_ICON_URL}public/IMG_20261223_205842.png"
 
-// Grey page background + 1st image jaisa pastel top gradient (mint green -> soft white -> lavender pink) fading into Grey
+// Grey page background + top image ke bottom 5% fade mixing ke liye
 private val PageBackgroundColor = Color(0xFFF2F3F5)
-private val TopPastelHorizontalBrush = Brush.horizontalGradient(
-    colorStops = arrayOf(
-        0.0f to Color(0xFF4FAF7A),
-        0.48f to Color(0xFFADBDB2),
-        1.0f to Color(0xFF8D65B3)
-    )
-)
-private val TopPastelVerticalFadeBrush = Brush.verticalGradient(
+private val TopImageBottomMixBrush = Brush.verticalGradient(
     colorStops = arrayOf(
         0.0f to Color.Transparent,
-        0.45f to PageBackgroundColor.copy(alpha = 0.28f),
-        0.78f to PageBackgroundColor.copy(alpha = 0.78f),
+        0.95f to Color.Transparent,
         1.0f to PageBackgroundColor
     )
 )
@@ -266,7 +260,14 @@ private val SelectedTabDarkerFilter = ColorFilter.colorMatrix(
     ColorMatrix().apply { setToScale(0.85f, 0.85f, 0.85f, 1f) }
 )
 
-private val BottomBarBackgroundColor = Color.White
+// Bottom bar: Yellow + White smooth mixing gradient
+private val BottomBarYellowWhiteBrush = Brush.verticalGradient(
+    colorStops = arrayOf(
+        0.0f to Color(0xFFFFDF6B),
+        0.52f to Color(0xFFFFF5CC),
+        1.0f to Color.White
+    )
+)
 private val BottomSelectedColor = Color(0xFF181613)
 private val BottomUnselectedColor = Color(0xFF555555)
 
@@ -274,12 +275,20 @@ private val BottomUnselectedColor = Color(0xFF555555)
 fun Homepage() {
     val pagerState = rememberPagerState(initialPage = 0, pageCount = { tabs.size })
     val scope = rememberCoroutineScope()
+    val context = LocalContext.current
     var selectedHomeSubTab by remember { mutableIntStateOf(0) } // 0 = Explore, 1 = Me
     var showSearch by remember { mutableStateOf(false) }
     var leaderboardTab by remember { mutableStateOf<String?>(null) }
     var openedMeSubPage by remember { mutableStateOf<String?>(null) }
     var openedRoom by remember { mutableStateOf<HomeRoomItem?>(null) }
     var openedMeMenu by remember { mutableStateOf<String?>(null) }
+
+    val topBgRequest = remember {
+        ImageRequest.Builder(context)
+            .data(TOP_BG_IMAGE_URL)
+            .crossfade(false)
+            .build()
+    }
 
     Scaffold(
         containerColor = PageBackgroundColor
@@ -323,17 +332,35 @@ fun Homepage() {
             } else if (showSearch) {
                 SearchPage(onBack = { showSearch = false })
             } else {
-                // Top 80dp pastel multi-color gradient (1st image jaisa) smoothly fading into Grey
+                // Top background image (thodi dim + background ke saath mixed + bottom 5% smooth fade)
+                // Saare top icons iske upar hi rahenge, kuch niche push nahi hoga
                 if (pagerState.currentPage == 0) {
                     Box(
                         modifier = Modifier
                             .fillMaxWidth()
                             .align(Alignment.TopCenter)
-                            .background(TopPastelHorizontalBrush)
-                            .background(TopPastelVerticalFadeBrush)
-                            .statusBarsPadding()
-                            .height(80.dp)
-                    )
+                    ) {
+                        Spacer(
+                            modifier = Modifier
+                                .fillMaxWidth()
+                                .statusBarsPadding()
+                                .height(80.dp)
+                        )
+
+                        AsyncImage(
+                            model = topBgRequest,
+                            contentDescription = null,
+                            contentScale = ContentScale.Crop,
+                            alpha = 0.68f,
+                            modifier = Modifier.matchParentSize()
+                        )
+
+                        Box(
+                            modifier = Modifier
+                                .matchParentSize()
+                                .background(TopImageBottomMixBrush)
+                        )
+                    }
                 }
 
                 Column(modifier = Modifier.fillMaxSize()) {
@@ -373,7 +400,7 @@ fun Homepage() {
                     }
                 }
 
-                // Floating curved-bump white pill bottom bar
+                // Floating curved-bump Yellow-White mixed pill bottom bar
                 CustomBottomNavBar(
                     selectedIndex = pagerState.currentPage,
                     onSelect = { index ->
@@ -505,7 +532,7 @@ private fun CustomBottomNavBar(
                 .fillMaxWidth()
                 .height(totalHeightDp)
         ) {
-            // Floating white pill with curved bump & soft drop shadow
+            // Floating Yellow-White mixed pill with curved bump & soft drop shadow
             Box(
                 modifier = Modifier
                     .fillMaxSize()
@@ -515,7 +542,7 @@ private fun CustomBottomNavBar(
                         ambientColor = Color(0x2A000000),
                         spotColor = Color(0x2A000000)
                     )
-                    .background(BottomBarBackgroundColor, barShape)
+                    .background(BottomBarYellowWhiteBrush, barShape)
             )
 
             // Subtle outline around the pill + bump so it stays crisp
