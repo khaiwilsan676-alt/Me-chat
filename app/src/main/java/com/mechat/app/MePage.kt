@@ -68,22 +68,6 @@ private const val BAG_ICON_URL =
     "${ME_BASE_URL}public/IMG_20261223_210253.png"
 
 private val MePageBackground = Color(0xFFF2F3F5)
-private val MeTopPastelBrush = Brush.horizontalGradient(
-    colorStops = arrayOf(
-        0.0f to Color(0xFF4FAF7A),
-        0.48f to Color(0xFFADBDB2),
-        1.0f to Color(0xFF8D65B3)
-    )
-)
-private val MeTopPastelBrushFade = Brush.verticalGradient(
-    colorStops = arrayOf(
-        0.0f to Color.Transparent,
-        0.45f to MePageBackground.copy(alpha = 0.28f),
-        0.78f to MePageBackground.copy(alpha = 0.78f),
-        1.0f to MePageBackground
-    )
-)
-
 @Composable
 fun MePage(
     userName: String = "Shubh",
@@ -122,17 +106,6 @@ fun MePage(
             .fillMaxSize()
             .background(MePageBackground)
     ) {
-        // Top pastel gradient blending smoothly into page background
-        Box(
-            modifier = Modifier
-                .fillMaxWidth()
-                .align(Alignment.TopCenter)
-                .background(MeTopPastelBrush)
-                .background(MeTopPastelBrushFade)
-                .statusBarsPadding()
-                .height(60.dp)
-        )
-
         Column(
             modifier = Modifier
                 .fillMaxSize()
