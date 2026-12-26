@@ -351,7 +351,7 @@ fun Homepage() {
                             model = topBgRequest,
                             contentDescription = null,
                             contentScale = ContentScale.Crop,
-                            alpha = 0.68f,
+                            alpha = 1f,
                             modifier = Modifier.matchParentSize()
                         )
 
