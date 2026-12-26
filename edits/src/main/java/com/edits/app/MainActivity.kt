@@ -230,7 +230,7 @@ private fun EditorTool(label: String, icon: androidx.compose.ui.graphics.vector.
 
 private fun exportClip(context: android.content.Context, uri: Uri, start: Long, end: Long, onBusy: (Boolean) -> Unit) {
     try {
-        val folder = File(context.getExternalFilesDir(Environment.DIRECTORY_MOVIES), "Edits")
+        val folder = File(context.getExternalFilesDir(Environment.DIRECTORY_MOVIES), "Clipora")
         if (!folder.exists()) folder.mkdirs()
         val output = File(folder, "Edits_" + System.currentTimeMillis() + ".mp4")
         val clipEnd = if (end > start) end else 0L
