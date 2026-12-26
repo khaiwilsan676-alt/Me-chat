@@ -9,6 +9,7 @@ import android.os.Environment
 import android.provider.OpenableColumns
 import android.widget.Toast
 import androidx.activity.ComponentActivity
+import androidx.core.view.WindowCompat
 import androidx.activity.compose.BackHandler
 import androidx.activity.compose.rememberLauncherForActivityResult
 import androidx.activity.compose.setContent
@@ -119,8 +120,10 @@ private enum class AspectOption(val label: String, val ratio: Float) {
 class MainActivity : ComponentActivity() {
     override fun onCreate(savedInstanceState: Bundle?) {
         super.onCreate(savedInstanceState)
-        window.statusBarColor = android.graphics.Color.rgb(16, 16, 20)
-        window.navigationBarColor = android.graphics.Color.rgb(16, 16, 20)
+        WindowCompat.setDecorFitsSystemWindows(window, true)
+        window.statusBarColor = android.graphics.Color.rgb(2, 5, 2)
+        window.navigationBarColor = android.graphics.Color.rgb(2, 5, 2)
+        window.decorView.systemUiVisibility = 0
         setContent {
             MaterialTheme(
                 colorScheme = darkColorScheme(
@@ -141,6 +144,7 @@ class MainActivity : ComponentActivity() {
 @Composable
 private fun CliporaRoot() {
     val context = LocalContext.current
+    var showLogin by remember { mutableStateOf(true) }
     var showEditor by remember { mutableStateOf(false) }
     var selectedProject by remember { mutableStateOf<ProjectItem?>(null) }
     var sessionProjects by remember { mutableStateOf<List<ProjectItem>>(emptyList()) }
@@ -161,7 +165,14 @@ private fun CliporaRoot() {
             .sortedByDescending { it.timestampMs }
     }
 
-    if (showEditor) {
+    if (showLogin) {
+        LoginScreen(
+            onLogin = { _, _ -> showLogin = false },
+            onGoogleLogin = { showLogin = false },
+            onForgotPassword = { showLogin = false },
+            onCreateAccount = { showLogin = false }
+        )
+    } else if (showEditor) {
         BackHandler {
             showEditor = false
             selectedProject = null
