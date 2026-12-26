@@ -142,7 +142,9 @@ fun LoginScreen(
                     Image(
                         bitmap = logoBitmap!!,
                         contentDescription = "App Logo",
-                        modifier = Modifier.fillMaxSize(),
+                        modifier = Modifier
+                            .fillMaxSize()
+                            .clip(RoundedCornerShape(12.dp)),
                         contentScale = ContentScale.Fit
                     )
                 }
