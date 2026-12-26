@@ -107,7 +107,7 @@ fun LoginScreen(
                 .padding(horizontal = 24.dp, vertical = 6.dp),
             horizontalAlignment = Alignment.CenterHorizontally
         ) {
-            Spacer(Modifier.height(4.dp))
+            Spacer(Modifier.weight(1f))
 
             // Top Logo Image from URL
             Box(
@@ -339,8 +339,7 @@ fun LoginScreen(
                 )
             }
 
-            Spacer(Modifier.weight(1f))
-            Spacer(Modifier.height(8.dp))
+            Spacer(Modifier.height(20.dp))
 
             // Bottom Terms & Privacy Footer
             Row(
@@ -647,6 +646,7 @@ private fun NeonFilmBackground(modifier: Modifier = Modifier) {
                     size = Size(frameW - 16.dp.toPx(), stripHeight - 24.dp.toPx()),
                     cornerRadius = CornerRadius(6f, 6f)
                 )
+                // Sprocket holes top & bottom
                 drawRect(
                     color = LoginBackground,
                     topLeft = Offset(fx + 4.dp.toPx(), stripTop + 3.dp.toPx()),
