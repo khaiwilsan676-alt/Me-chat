@@ -334,7 +334,7 @@ fun Homepage() {
             } else {
                 // Top background image (thodi dim + background ke saath mixed + bottom 5% smooth fade)
                 // Saare top icons iske upar hi rahenge, kuch niche push nahi hoga
-                if (pagerState.currentPage == 0) {
+                if (pagerState.currentPage in 0..2) {
                     Box(
                         modifier = Modifier
                             .fillMaxWidth()
