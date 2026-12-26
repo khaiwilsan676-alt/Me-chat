@@ -45,22 +45,6 @@ import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 
 private val MessagePageBackground = Color(0xFFF2F3F5)
-private val MessageTopPastelBrush = Brush.horizontalGradient(
-    colorStops = arrayOf(
-        0.0f to Color(0xFF4FAF7A),
-        0.48f to Color(0xFFADBDB2),
-        1.0f to Color(0xFF8D65B3)
-    )
-)
-private val MessageTopPastelBrushFade = Brush.verticalGradient(
-    colorStops = arrayOf(
-        0.0f to Color.Transparent,
-        0.45f to MessagePageBackground.copy(alpha = 0.28f),
-        0.78f to MessagePageBackground.copy(alpha = 0.78f),
-        1.0f to MessagePageBackground
-    )
-)
-
 private data class OfficialConversation(
     val name: String,
     val preview: String,
@@ -90,16 +74,6 @@ fun MessagePage(
             .fillMaxSize()
             .background(MessagePageBackground)
     ) {
-        Box(
-            modifier = Modifier
-                .fillMaxWidth()
-                .align(Alignment.TopCenter)
-                .background(MessageTopPastelBrush)
-                .background(MessageTopPastelBrushFade)
-                .statusBarsPadding()
-                .height(60.dp)
-        )
-
         Column(
             modifier = Modifier
                 .fillMaxSize()
