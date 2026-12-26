@@ -72,7 +72,7 @@ fun MessagePage(
     Box(
         modifier = Modifier
             .fillMaxSize()
-            .background(MessagePageBackground)
+            .background(Color.Transparent)
     ) {
         Column(
             modifier = Modifier
