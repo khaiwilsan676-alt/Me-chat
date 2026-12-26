@@ -2,6 +2,7 @@ package com.edits.app
 
 import android.app.Activity
 import android.content.Context
+import android.content.ContextWrapper
 import android.graphics.Bitmap
 import android.media.MediaMetadataRetriever
 import android.net.Uri
@@ -91,6 +92,12 @@ import kotlinx.coroutines.launch
 import java.io.File
 import java.util.Locale
 
+private tailrec fun Context.findActivity(): Activity? = when (this) {
+    is Activity -> this
+    is ContextWrapper -> baseContext.findActivity()
+    else -> null
+}
+
 private val Dark = Color(0xFF101014)
 private val Panel = Color(0xFF1D1D24)
 private val CardDark = Color(0xFF23232C)
@@ -176,7 +183,7 @@ private fun CliporaRoot() {
     }
 
     LaunchedEffect(showSplash) {
-        val activity = context as? Activity
+        val activity = context.findActivity()
         if (!showSplash) {
             activity?.window?.statusBarColor = android.graphics.Color.rgb(2, 5, 2)
             activity?.window?.navigationBarColor = android.graphics.Color.rgb(2, 5, 2)
