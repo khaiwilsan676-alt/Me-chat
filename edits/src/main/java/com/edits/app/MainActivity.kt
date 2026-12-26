@@ -84,6 +84,7 @@ import androidx.media3.ui.PlayerView
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.delay
 import kotlinx.coroutines.withContext
+import kotlinx.coroutines.launch
 import java.io.File
 import java.util.Locale
 
@@ -147,9 +148,9 @@ private fun CliporaRoot() {
     var showLogin by remember { mutableStateOf(true) }
     var showEditor by remember { mutableStateOf(false) }
     var selectedProject by remember { mutableStateOf<ProjectItem?>(null) }
-    var sessionProjects by remember { mutableStateOf<List<ProjectItem>>(emptyList()) }
     var savedProjects by remember { mutableStateOf<List<ProjectItem>>(emptyList()) }
     var refreshTrigger by remember { mutableIntStateOf(0) }
+    val scope = rememberCoroutineScope()
 
     LaunchedEffect(refreshTrigger, showEditor) {
         if (!showEditor) {
@@ -159,10 +160,8 @@ private fun CliporaRoot() {
         }
     }
 
-    val allProjects = remember(sessionProjects, savedProjects) {
-        (sessionProjects + savedProjects)
-            .distinctBy { it.uri.toString() }
-            .sortedByDescending { it.timestampMs }
+    val allProjects = remember(savedProjects) {
+        savedProjects.sortedByDescending { it.timestampMs }
     }
 
     if (showLogin) {
@@ -185,15 +184,17 @@ private fun CliporaRoot() {
                 selectedProject = null
             },
             onClipImported = { uri, title ->
-                val size = getUriSizeBytes(context, uri)
-                val newItem = ProjectItem(
-                    id = uri.toString(),
-                    title = title,
-                    uri = uri,
-                    timestampMs = System.currentTimeMillis(),
-                    sizeBytes = size
-                )
-                sessionProjects = listOf(newItem) + sessionProjects.filterNot { it.id == newItem.id }
+                scope.launch {
+                    val copiedProject = withContext(Dispatchers.IO) {
+                        copyVideoIntoLocalProjects(context, uri, title)
+                    }
+                    if (copiedProject != null) {
+                        savedProjects = listOf(copiedProject) +
+                            savedProjects.filterNot { it.id == copiedProject.id }
+                    } else {
+                        Toast.makeText(context, "Couldn't save video locally", Toast.LENGTH_LONG).show()
+                    }
+                }
             },
             onExportSuccess = {
                 refreshTrigger++
@@ -1999,7 +2000,7 @@ private fun exportClipWithTransformer(
     onError: (String) -> Unit
 ): Transformer? {
     return try {
-        val folder = File(context.getExternalFilesDir(Environment.DIRECTORY_MOVIES), "Clipora")
+        val folder = File(context.filesDir, "Clipora/Projects")
         if (!folder.exists()) folder.mkdirs()
         val output = File(folder, "Edits_" + System.currentTimeMillis() + ".mp4")
         val clipEnd = if (end > start) end else 0L
@@ -2036,6 +2037,50 @@ private fun exportClipWithTransformer(
     } catch (error: Exception) {
         onError(error.message ?: "Export error")
         null
+    }
+}
+
+
+private fun copyVideoIntoLocalProjects(context: Context, uri: Uri, title: String): ProjectItem? {
+    return try {
+        val folder = File(context.filesDir, "Clipora/Projects")
+        if (!folder.exists() && !folder.mkdirs()) return null
+
+        val sourceName = queryDisplayName(context, uri)
+        val extension = sourceName.substringAfterLast('.', "mp4")
+            .lowercase(Locale.US)
+            .filter { it.isLetterOrDigit() }
+            .ifBlank { "mp4" }
+        val timestamp = System.currentTimeMillis()
+        val output = File(folder, "Clipora_$timestamp.$extension")
+
+        context.contentResolver.openInputStream(uri)?.use { input ->
+            output.outputStream().use { destination -> input.copyTo(destination) }
+        } ?: return null
+
+        ProjectItem(
+            id = output.absolutePath,
+            title = title.ifBlank { output.nameWithoutExtension },
+            uri = Uri.fromFile(output),
+            timestampMs = output.lastModified(),
+            sizeBytes = output.length()
+        )
+    } catch (_: Exception) {
+        null
+    }
+}
+
+private fun queryDisplayName(context: Context, uri: Uri): String {
+    if (uri.scheme == "file") return File(uri.path.orEmpty()).name
+    return try {
+        context.contentResolver.query(uri, arrayOf(OpenableColumns.DISPLAY_NAME), null, null, null)?.use { cursor ->
+            if (cursor.moveToFirst()) {
+                val index = cursor.getColumnIndex(OpenableColumns.DISPLAY_NAME)
+                if (index >= 0) cursor.getString(index).orEmpty() else "video.mp4"
+            } else "video.mp4"
+        } ?: "video.mp4"
+    } catch (_: Exception) {
+        "video.mp4"
     }
 }
 
