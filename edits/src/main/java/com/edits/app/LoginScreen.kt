@@ -18,12 +18,10 @@ import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.statusBarsPadding
 import androidx.compose.foundation.layout.width
-import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.foundation.text.BasicTextField
 import androidx.compose.foundation.text.KeyboardOptions
-import androidx.compose.foundation.verticalScroll
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.filled.ArrowForward
 import androidx.compose.material.icons.filled.Lock
@@ -106,15 +104,14 @@ fun LoginScreen(
                 .fillMaxSize()
                 .statusBarsPadding()
                 .navigationBarsPadding()
-                .verticalScroll(rememberScrollState())
-                .padding(horizontal = 24.dp, vertical = 20.dp),
+                .padding(horizontal = 24.dp, vertical = 6.dp),
             horizontalAlignment = Alignment.CenterHorizontally
         ) {
-            Spacer(Modifier.height(26.dp))
+            Spacer(Modifier.height(4.dp))
 
             // Top Logo Image from URL
             Box(
-                modifier = Modifier.size(152.dp),
+                modifier = Modifier.size(104.dp),
                 contentAlignment = Alignment.Center
             ) {
                 Image(
@@ -151,7 +148,7 @@ fun LoginScreen(
                         append("A")
                     }
                 },
-                fontSize = 42.sp,
+                fontSize = 34.sp,
                 letterSpacing = 1.5.sp
             )
 
@@ -165,7 +162,7 @@ fun LoginScreen(
                 letterSpacing = 2.8.sp
             )
 
-            Spacer(Modifier.height(34.dp))
+            Spacer(Modifier.height(10.dp))
 
             // Email / Username Input
             NeonPillInputField(
@@ -224,13 +221,13 @@ fun LoginScreen(
                 )
             }
 
-            Spacer(Modifier.height(18.dp))
+            Spacer(Modifier.height(10.dp))
 
             // Neon Green Pill Login Button
             Box(
                 modifier = Modifier
                     .fillMaxWidth()
-                    .height(54.dp)
+                    .height(50.dp)
                     .shadow(
                         elevation = 16.dp,
                         shape = CircleShape,
@@ -273,7 +270,7 @@ fun LoginScreen(
                 }
             }
 
-            Spacer(Modifier.height(24.dp))
+            Spacer(Modifier.height(12.dp))
 
             // Divider: or login with
             Row(
@@ -307,7 +304,7 @@ fun LoginScreen(
             // Only Google Login Circular Button
             Box(
                 modifier = Modifier
-                    .size(54.dp)
+                    .size(46.dp)
                     .clip(CircleShape)
                     .background(Color(0xCC0C140C))
                     .border(
@@ -343,7 +340,7 @@ fun LoginScreen(
             }
 
             Spacer(Modifier.weight(1f))
-            Spacer(Modifier.height(28.dp))
+            Spacer(Modifier.height(8.dp))
 
             // Bottom Terms & Privacy Footer
             Row(
@@ -400,7 +397,7 @@ private fun NeonPillInputField(
     Row(
         modifier = Modifier
             .fillMaxWidth()
-            .height(56.dp)
+            .height(50.dp)
             .clip(CircleShape)
             .background(LoginFieldBg)
             .border(
