@@ -98,7 +98,7 @@ private fun EditsEditor() {
     Column(Modifier.fillMaxSize().background(Dark).padding(horizontal = 16.dp)) {
         Row(Modifier.fillMaxWidth().padding(vertical = 15.dp), horizontalArrangement = Arrangement.SpaceBetween, verticalAlignment = Alignment.CenterVertically) {
             Column {
-                Text("EDITS", color = Lime, fontSize = 12.sp, fontWeight = FontWeight.Bold, letterSpacing = 3.sp)
+                Text("CLIPORA", color = Lime, fontSize = 12.sp, fontWeight = FontWeight.Bold, letterSpacing = 3.sp)
                 TextButton(onClick = { rename = true }, contentPadding = PaddingValues(0.dp)) {
                     Text(projectTitle, color = Color.White, fontSize = 17.sp, fontWeight = FontWeight.SemiBold)
                 }

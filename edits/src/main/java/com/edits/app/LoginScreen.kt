@@ -70,7 +70,7 @@ fun LoginScreen(
         verticalArrangement = Arrangement.Center
     ) {
         Text(
-            text = "EDITS",
+            text = "CLIPORA",
             color = LoginAccent,
             fontSize = 15.sp,
             fontWeight = FontWeight.ExtraBold,
