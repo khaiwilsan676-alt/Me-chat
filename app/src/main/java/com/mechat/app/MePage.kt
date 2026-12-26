@@ -104,7 +104,7 @@ fun MePage(
     Box(
         modifier = Modifier
             .fillMaxSize()
-            .background(MePageBackground)
+            .background(Color.Transparent)
     ) {
         Column(
             modifier = Modifier
