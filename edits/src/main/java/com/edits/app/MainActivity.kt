@@ -1,5 +1,6 @@
 package com.edits.app
 
+import android.app.Activity
 import android.content.Context
 import android.graphics.Bitmap
 import android.media.MediaMetadataRetriever
@@ -8,6 +9,7 @@ import android.os.Bundle
 import android.os.Environment
 import android.provider.OpenableColumns
 import android.widget.Toast
+import android.view.View
 import androidx.activity.ComponentActivity
 import androidx.core.view.WindowCompat
 import androidx.activity.compose.BackHandler
@@ -67,6 +69,7 @@ import androidx.compose.ui.graphics.drawscope.Stroke
 import androidx.compose.ui.input.pointer.pointerInput
 import androidx.compose.ui.layout.ContentScale
 import androidx.compose.ui.platform.LocalContext
+import androidx.compose.ui.res.painterResource
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.text.style.TextOverflow
@@ -122,9 +125,9 @@ class MainActivity : ComponentActivity() {
     override fun onCreate(savedInstanceState: Bundle?) {
         super.onCreate(savedInstanceState)
         WindowCompat.setDecorFitsSystemWindows(window, true)
-        window.statusBarColor = android.graphics.Color.rgb(2, 5, 2)
-        window.navigationBarColor = android.graphics.Color.rgb(2, 5, 2)
-        window.decorView.systemUiVisibility = 0
+        window.statusBarColor = android.graphics.Color.WHITE
+        window.navigationBarColor = android.graphics.Color.WHITE
+        window.decorView.systemUiVisibility = View.SYSTEM_UI_FLAG_LIGHT_STATUS_BAR or View.SYSTEM_UI_FLAG_LIGHT_NAVIGATION_BAR
         setContent {
             MaterialTheme(
                 colorScheme = darkColorScheme(
@@ -143,9 +146,48 @@ class MainActivity : ComponentActivity() {
 }
 
 @Composable
+private fun CliporaSplashScreen() {
+    Box(
+        modifier = Modifier
+            .fillMaxSize()
+            .background(Color.White),
+        contentAlignment = Alignment.Center
+    ) {
+        Image(
+            painter = painterResource(id = R.drawable.clipora_logo),
+            contentDescription = "Clipora",
+            modifier = Modifier
+                .size(168.dp)
+                .clip(RoundedCornerShape(18.dp)),
+            contentScale = ContentScale.Fit
+        )
+    }
+}
+
+@Composable
 private fun CliporaRoot() {
     val context = LocalContext.current
+    var showSplash by remember { mutableStateOf(true) }
     var showLogin by remember { mutableStateOf(true) }
+
+    LaunchedEffect(Unit) {
+        delay(1000)
+        showSplash = false
+    }
+
+    LaunchedEffect(showSplash) {
+        val activity = context as? Activity
+        if (!showSplash) {
+            activity?.window?.statusBarColor = android.graphics.Color.rgb(2, 5, 2)
+            activity?.window?.navigationBarColor = android.graphics.Color.rgb(2, 5, 2)
+            activity?.window?.decorView?.systemUiVisibility = 0
+        }
+    }
+
+    if (showSplash) {
+        CliporaSplashScreen()
+        return
+    }
     var showEditor by remember { mutableStateOf(false) }
     var selectedProject by remember { mutableStateOf<ProjectItem?>(null) }
     var savedProjects by remember { mutableStateOf<List<ProjectItem>>(emptyList()) }
