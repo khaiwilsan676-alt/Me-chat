@@ -160,7 +160,7 @@ fun LoginScreen(
                             fontStyle = FontStyle.Italic
                         )
                     ) {
-                        append("CLIP")
+                        append("CLIPOR")
                     }
                     withStyle(
                         SpanStyle(
@@ -169,7 +169,7 @@ fun LoginScreen(
                             fontStyle = FontStyle.Italic
                         )
                     ) {
-                        append("O")
+                        append("A")
                     }
                 },
                 fontSize = 42.sp,
@@ -269,16 +269,8 @@ fun LoginScreen(
                         )
                     )
                     .clickable {
-                        when {
-                            email.isBlank() -> error = "Enter your email address."
-                            !android.util.Patterns.EMAIL_ADDRESS.matcher(email.trim()).matches() ->
-                                error = "Enter a valid email address."
-                            password.isBlank() -> error = "Enter your password."
-                            else -> {
-                                error = null
-                                onLogin(email.trim(), password)
-                            }
-                        }
+                        error = null
+                        onLogin(email.trim(), password)
                     },
                 contentAlignment = Alignment.Center
             ) {
@@ -443,7 +435,7 @@ private fun NeonPillInputField(
         Icon(
             imageVector = leadingIcon,
             contentDescription = null,
-            tint = Color.White,
+            tint = LoginAccent,
             modifier = Modifier.size(22.dp)
         )
         Spacer(Modifier.width(14.dp))
@@ -484,7 +476,7 @@ private fun NeonPillInputField(
                 Icon(
                     imageVector = if (passwordVisible) Icons.Default.Visibility else Icons.Default.VisibilityOff,
                     contentDescription = if (passwordVisible) "Hide password" else "Show password",
-                    tint = LoginMutedText,
+                    tint = LoginAccent,
                     modifier = Modifier.size(20.dp)
                 )
             }
