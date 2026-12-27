@@ -91,6 +91,23 @@ private const val CHARM_CARD_IMAGE_URL =
 private const val ROOM_CARD_IMAGE_URL =
     "${BASE_ICON_URL}public/IMG_20261223_205842.png"
 
+// Rich, Charm, Room cards ke bottom-left 3-3-3 layered circle avatars
+private val RICH_CARD_AVATARS = listOf(
+    "https://picsum.photos/seed/mechat_rich_1/120/120",
+    "https://picsum.photos/seed/mechat_rich_2/120/120",
+    "https://picsum.photos/seed/mechat_rich_3/120/120"
+)
+private val CHARM_CARD_AVATARS = listOf(
+    "https://picsum.photos/seed/mechat_charm_1/120/120",
+    "https://picsum.photos/seed/mechat_charm_2/120/120",
+    "https://picsum.photos/seed/mechat_charm_3/120/120"
+)
+private val ROOM_CARD_AVATARS = listOf(
+    "https://picsum.photos/seed/mechat_roomrank_1/120/120",
+    "https://picsum.photos/seed/mechat_roomrank_2/120/120",
+    "https://picsum.photos/seed/mechat_roomrank_3/120/120"
+)
+
 // Grey page background + top image ke bottom 5% fade mixing ke liye
 private val PageBackgroundColor = Color(0xFFF2F3F5)
 private val TopImageBottomMixBrush = Brush.verticalGradient(
@@ -329,7 +346,7 @@ fun Homepage() {
             } else if (showSearch) {
                 SearchPage(onBack = { showSearch = false })
             } else {
-                // Top background image (thodi dim + background ke saath mixed + bottom 5% smooth fade)
+                // Top background image (full bright, dim nahi hogi + bottom 5% smooth fade)
                 // Saare top icons iske upar hi rahenge, kuch niche push nahi hoga
                 if (pagerState.currentPage == 0) {
                     Box(
@@ -348,7 +365,6 @@ fun Homepage() {
                             model = topBgRequest,
                             contentDescription = null,
                             contentScale = ContentScale.Crop,
-                            alpha = 0.68f,
                             modifier = Modifier.matchParentSize()
                         )
 
@@ -365,6 +381,7 @@ fun Homepage() {
                         HomeTopHeader(
                             selectedSubTab = selectedHomeSubTab,
                             onSubTabSelect = { selectedHomeSubTab = it },
+                            onCheckInClick = { /* TODO: Open daily check-in */ },
                             onSearchClick = { showSearch = true },
                             onCreateRoomClick = { /* TODO: Open create/my room */ }
                         )
@@ -714,6 +731,7 @@ private fun BottomImageNavItem(
 private fun HomeTopHeader(
     selectedSubTab: Int,
     onSubTabSelect: (Int) -> Unit,
+    onCheckInClick: () -> Unit,
     onSearchClick: () -> Unit,
     onCreateRoomClick: () -> Unit
 ) {
@@ -727,17 +745,11 @@ private fun HomeTopHeader(
             .height(54.dp)
             .padding(horizontal = 14.dp)
     ) {
-        // Left corner: House + Plus icon
-        HousePlusOutlineIconButton(
-            onClick = onCreateRoomClick,
-            modifier = Modifier.align(Alignment.CenterStart)
-        )
-
-        // Middle: Me, Explore text tabs
+        // Left corner: Me, Explore text tabs
         Row(
-            modifier = Modifier.align(Alignment.Center),
+            modifier = Modifier.align(Alignment.CenterStart),
             verticalAlignment = Alignment.CenterVertically,
-            horizontalArrangement = Arrangement.spacedBy(20.dp)
+            horizontalArrangement = Arrangement.spacedBy(16.dp)
         ) {
             Text(
                 text = "Me",
@@ -761,11 +773,22 @@ private fun HomeTopHeader(
             )
         }
 
-        // Right corner: Search icon
-        SearchOutlineIconButton(
-            onClick = onSearchClick,
-            modifier = Modifier.align(Alignment.CenterEnd)
-        )
+        // Right corner: Calendar Check-in + House + Search icons
+        Row(
+            modifier = Modifier.align(Alignment.CenterEnd),
+            verticalAlignment = Alignment.CenterVertically,
+            horizontalArrangement = Arrangement.spacedBy(4.dp)
+        ) {
+            CalendarCheckInOutlineIconButton(
+                onClick = onCheckInClick
+            )
+            HousePlusOutlineIconButton(
+                onClick = onCreateRoomClick
+            )
+            SearchOutlineIconButton(
+                onClick = onSearchClick
+            )
+        }
     }
 }
 
@@ -785,6 +808,83 @@ private fun SimpleTopHeader(title: String) {
             fontWeight = FontWeight.Bold,
             color = Color(0xFF2B2620)
         )
+    }
+}
+
+@Composable
+private fun CalendarCheckInOutlineIconButton(
+    onClick: () -> Unit,
+    modifier: Modifier = Modifier,
+    size: Dp = 36.dp
+) {
+    val interactionSource = remember { MutableInteractionSource() }
+
+    Box(
+        modifier = modifier
+            .size(size)
+            .clickable(
+                interactionSource = interactionSource,
+                indication = null,
+                onClick = onClick
+            ),
+        contentAlignment = Alignment.Center
+    ) {
+        Canvas(modifier = Modifier.size(24.dp)) {
+            val w = this.size.width
+            val h = this.size.height
+            val iconColor = Color(0xFF1F1F1F)
+            val stroke = w * 0.092f
+
+            // Calendar rounded outline box
+            drawRoundRect(
+                color = iconColor,
+                topLeft = Offset(w * 0.14f, h * 0.22f),
+                size = Size(w * 0.72f, h * 0.66f),
+                cornerRadius = CornerRadius(w * 0.16f, w * 0.16f),
+                style = Stroke(width = stroke)
+            )
+
+            // Top calendar binding rings
+            drawLine(
+                color = iconColor,
+                start = Offset(w * 0.33f, h * 0.12f),
+                end = Offset(w * 0.33f, h * 0.28f),
+                strokeWidth = stroke,
+                cap = StrokeCap.Round
+            )
+            drawLine(
+                color = iconColor,
+                start = Offset(w * 0.67f, h * 0.12f),
+                end = Offset(w * 0.67f, h * 0.28f),
+                strokeWidth = stroke,
+                cap = StrokeCap.Round
+            )
+
+            // Top horizontal header line
+            drawLine(
+                color = iconColor,
+                start = Offset(w * 0.16f, h * 0.42f),
+                end = Offset(w * 0.84f, h * 0.42f),
+                strokeWidth = stroke * 0.9f,
+                cap = StrokeCap.Round
+            )
+
+            // Check-in checkmark inside calendar
+            val checkPath = Path().apply {
+                moveTo(w * 0.35f, h * 0.64f)
+                lineTo(w * 0.46f, h * 0.74f)
+                lineTo(w * 0.66f, h * 0.54f)
+            }
+            drawPath(
+                path = checkPath,
+                color = iconColor,
+                style = Stroke(
+                    width = stroke,
+                    cap = StrokeCap.Round,
+                    join = StrokeJoin.Round
+                )
+            )
+        }
     }
 }
 
@@ -941,6 +1041,7 @@ private fun HomeContent(
             RankingImageCard(
                 contentDescription = "Rich",
                 imageUrl = RICH_CARD_IMAGE_URL,
+                avatarUrls = RICH_CARD_AVATARS,
                 modifier = Modifier.weight(1f),
                 onClick = { onLeaderboardTab("rich") }
             )
@@ -948,6 +1049,7 @@ private fun HomeContent(
             RankingImageCard(
                 contentDescription = "Charm",
                 imageUrl = CHARM_CARD_IMAGE_URL,
+                avatarUrls = CHARM_CARD_AVATARS,
                 modifier = Modifier.weight(1f),
                 onClick = { onLeaderboardTab("charm") }
             )
@@ -955,12 +1057,13 @@ private fun HomeContent(
             RankingImageCard(
                 contentDescription = "Room",
                 imageUrl = ROOM_CARD_IMAGE_URL,
+                avatarUrls = ROOM_CARD_AVATARS,
                 modifier = Modifier.weight(1f),
                 onClick = { onLeaderboardTab("room") }
             )
         }
 
-        // Popular / New Pill Tabs (same-to-same gold & dark pill)
+        // Popular / New Pill Tabs (compact width & height, same glossy gold & dark pill)
         PopularNewPillTabsRow(
             selectedIndex = selectedFilterIndex,
             onSelect = { selectedFilterIndex = it }
@@ -997,11 +1100,11 @@ private fun PopularNewPillTabsRow(
     Row(
         modifier = Modifier
             .fillMaxWidth()
-            .padding(vertical = 4.dp),
-        horizontalArrangement = Arrangement.spacedBy(10.dp),
+            .padding(vertical = 2.dp),
+        horizontalArrangement = Arrangement.spacedBy(8.dp),
         verticalAlignment = Alignment.CenterVertically
     ) {
-        // Popular Pill
+        // Popular Pill (width & height thodi kam)
         Row(
             modifier = Modifier
                 .clip(pillShape)
@@ -1018,24 +1121,24 @@ private fun PopularNewPillTabsRow(
                     interactionSource = popularInteraction,
                     indication = null
                 ) { onSelect(0) }
-                .padding(horizontal = 20.dp, vertical = 8.dp),
+                .padding(horizontal = 13.dp, vertical = 5.dp),
             verticalAlignment = Alignment.CenterVertically,
-            horizontalArrangement = Arrangement.spacedBy(5.dp)
+            horizontalArrangement = Arrangement.spacedBy(4.dp)
         ) {
             Text(
                 text = "🔥",
-                fontSize = 15.sp
+                fontSize = 13.sp
             )
             Text(
                 text = "Popular",
-                fontSize = 14.5.sp,
+                fontSize = 13.sp,
                 fontWeight = FontWeight.Bold,
                 color = if (popularSelected) SelectedGoldPillText else UnselectedDarkPillText,
                 maxLines = 1
             )
         }
 
-        // New Pill
+        // New Pill (width & height thodi kam)
         Box(
             modifier = Modifier
                 .clip(pillShape)
@@ -1052,12 +1155,12 @@ private fun PopularNewPillTabsRow(
                     interactionSource = newInteraction,
                     indication = null
                 ) { onSelect(1) }
-                .padding(horizontal = 20.dp, vertical = 8.dp),
+                .padding(horizontal = 14.dp, vertical = 5.dp),
             contentAlignment = Alignment.Center
         ) {
             Text(
                 text = "New",
-                fontSize = 14.5.sp,
+                fontSize = 13.sp,
                 fontWeight = FontWeight.Bold,
                 color = if (newSelected) SelectedGoldPillText else UnselectedDarkPillText,
                 maxLines = 1
@@ -1208,17 +1311,11 @@ private fun SquareRoomCard(
                 )
         )
 
-        // Top-right music / online indicator
+        // Top-right music track + value only (pill background hata diya)
         Row(
             modifier = Modifier
                 .align(Alignment.TopEnd)
-                .padding(if (isCompact) 6.dp else 8.dp)
-                .clip(RoundedCornerShape(50))
-                .background(Color.Black.copy(alpha = 0.35f))
-                .padding(
-                    horizontal = if (isCompact) 6.dp else 8.dp,
-                    vertical = if (isCompact) 3.dp else 4.dp
-                ),
+                .padding(if (isCompact) 6.dp else 8.dp),
             verticalAlignment = Alignment.CenterVertically,
             horizontalArrangement = Arrangement.spacedBy(4.dp)
         ) {
@@ -1358,6 +1455,7 @@ private fun ImagePromoBanner(onClick: () -> Unit) {
 private fun RankingImageCard(
     contentDescription: String,
     imageUrl: String,
+    avatarUrls: List<String>,
     modifier: Modifier = Modifier,
     onClick: () -> Unit
 ) {
@@ -1383,5 +1481,56 @@ private fun RankingImageCard(
                 .fillMaxWidth()
                 .wrapContentHeight()
         )
+
+        // Bottom-left corner: 3 layered overlapping circle avatars
+        LayeredRankingAvatars(
+            avatarUrls = avatarUrls,
+            modifier = Modifier
+                .align(Alignment.BottomStart)
+                .padding(start = 6.dp, bottom = 6.dp)
+        )
+    }
+}
+
+@Composable
+private fun LayeredRankingAvatars(
+    avatarUrls: List<String>,
+    modifier: Modifier = Modifier
+) {
+    val context = LocalContext.current
+    val avatarSize = 20.dp
+    val overlapStep = 13.dp
+    val displayAvatars = avatarUrls.take(3)
+    val totalWidth = if (displayAvatars.isEmpty()) 0.dp else {
+        avatarSize + overlapStep * (displayAvatars.size - 1)
+    }
+
+    Box(
+        modifier = modifier
+            .width(totalWidth)
+            .height(avatarSize)
+    ) {
+        // Reverse order mein draw kiya hai taaki 1st avatar top layer par rahe (layer-wise)
+        displayAvatars.indices.reversed().forEach { index ->
+            val url = displayAvatars[index]
+            val avatarRequest = remember(url) {
+                ImageRequest.Builder(context)
+                    .data(url)
+                    .crossfade(true)
+                    .build()
+            }
+
+            AsyncImage(
+                model = avatarRequest,
+                contentDescription = null,
+                contentScale = ContentScale.Crop,
+                modifier = Modifier
+                    .offset(x = overlapStep * index)
+                    .size(avatarSize)
+                    .clip(CircleShape)
+                    .background(Color(0xFF3A342C))
+                    .border(1.2.dp, Color.White, CircleShape)
+            )
+        }
     }
 }
