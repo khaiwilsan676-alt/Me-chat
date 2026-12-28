@@ -86,7 +86,7 @@ import kotlin.math.roundToLong
 import kotlin.random.Random
 
 private const val GITHUB_RAW_BASE =
-    "https://raw.githubusercontent.com/khaiwilsan676-alt/Khaidev2/main/"
+    "https://raw.githubusercontent.com/khaiwilsan676-alt/khai_dev2/main/"
 
 private const val GRAND_JACKPOT_LOGO_URL = "${GITHUB_RAW_BASE}public/IMG_20261228_143452.png"
 private const val GRAND_JACKPOT_BG_URL = "${GITHUB_RAW_BASE}public/file_00000000ddd892a78bb665b57eba3cd9.png"
