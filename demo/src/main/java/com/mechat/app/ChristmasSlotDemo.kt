@@ -27,6 +27,7 @@ import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.layout.wrapContentHeight
+import androidx.compose.foundation.layout.wrapContentWidth
 import androidx.compose.foundation.lazy.LazyColumn
 import androidx.compose.foundation.lazy.items
 import androidx.compose.foundation.rememberScrollState
@@ -40,6 +41,7 @@ import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableFloatStateOf
 import androidx.compose.runtime.mutableIntStateOf
+import androidx.compose.runtime.mutableLongStateOf
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.rememberCoroutineScope
@@ -189,6 +191,9 @@ private fun formatNowTime(): String {
 }
 
 private fun formatWalletBalance(value: Int): String =
+    String.format(Locale.US, "%,d", value)
+
+private fun formatJackpotNumber(value: Long): String =
     String.format(Locale.US, "%,d", value)
 
 @Composable
@@ -518,7 +523,7 @@ private fun CsReelColumn(
                             .fillMaxWidth()
                             .height(cellHeight)
                             .graphicsLayer { translationY = yOffsetPx }
-                            .padding(horizontal = 4.dp, vertical = 3.dp),
+                            .padding(horizontal = 7.dp, vertical = 6.dp),
                         contentAlignment = Alignment.Center
                     ) {
                         AsyncImage(
@@ -543,7 +548,7 @@ private fun CsReelColumn(
                         modifier = Modifier
                             .fillMaxWidth()
                             .weight(1f)
-                            .padding(2.dp),
+                            .padding(horizontal = 5.dp, vertical = 4.dp),
                         contentAlignment = Alignment.Center
                     ) {
                         AsyncImage(
@@ -689,7 +694,7 @@ private fun CsSlotReelGrid(
     }
 }
 
-// Glossy 3D Purple Bottom Dock Bar (wraps natural un-stretched buttons cleanly)
+// Glossy 3D Purple Bottom Dock Bar
 @Composable
 private fun CsPurpleBottomDock(
     modifier: Modifier = Modifier,
@@ -777,7 +782,7 @@ private fun CsPurpleBottomDock(
     }
 }
 
-// Compact centered card for Rules & History (NOT stretched tall)
+// Compact centered card for Rules & History
 @Composable
 private fun CsPurplePopupShell(
     bannerTitle: String,
@@ -803,7 +808,7 @@ private fun CsPurplePopupShell(
         Box(
             modifier = Modifier
                 .fillMaxWidth(0.92f)
-                .fillMaxHeight(0.54f)
+                .fillMaxHeight(0.62f)
                 .clickable(
                     interactionSource = remember { MutableInteractionSource() },
                     indication = null,
@@ -1386,6 +1391,7 @@ fun ChristmasSlotDemo(
     // Existing coins & game logic same rakha hai
     var balance by remember { mutableIntStateOf(10_000) }
     var bet by remember { mutableIntStateOf(100) }
+    var jackpotAmount by remember { mutableLongStateOf(3_013_763L) }
     var reelGrid by remember { mutableStateOf(initialChristmasGrid()) }
     var columnStrips by remember { mutableStateOf<List<List<ChristmasSlotSymbol>>>(emptyList()) }
     var spinTriggerId by remember { mutableIntStateOf(0) }
@@ -1449,6 +1455,7 @@ fun ChristmasSlotDemo(
         isSpinning = true
         winningLines = emptyList()
         balance -= currentBet
+        jackpotAmount += (currentBet / 10L).coerceAtLeast(15L)
         lastWin = 0
 
         scope.launch {
@@ -1521,11 +1528,11 @@ fun ChristmasSlotDemo(
             ),
         contentAlignment = Alignment.BottomCenter
     ) {
-        // Decreased top curve (applies cleanly to both Loading and Main screen)
+        // 70VH sheet height + decreased top curve (applies cleanly to both Loading and Main screen)
         Surface(
             modifier = Modifier
                 .fillMaxWidth()
-                .fillMaxHeight(0.80f)
+                .fillMaxHeight(0.70f)
                 .clickable(
                     interactionSource = remember { MutableInteractionSource() },
                     indication = null,
@@ -1728,46 +1735,94 @@ fun ChristmasSlotDemo(
                             }
                         }
 
-                        // Slot Top Frame + Slot Main Frame at EXACT original natural proportions (NEVER stretched to 80vh)
+                        // Slot Top Frame (with JACKPOT + live value inside top blue box) + Slot Main Frame
                         BoxWithConstraints(
                             modifier = Modifier
                                 .fillMaxWidth()
                                 .weight(1f)
                                 .padding(horizontal = 6.dp),
-                            contentAlignment = Alignment.Center
+                            contentAlignment = Alignment.BottomCenter
                         ) {
-                            val combinedHeightPerWidth = (1f / topFrameRatio) + (1f / mainFrameRatio)
+                            val topScale = 1.08f
+                            val combinedHeightPerWidth = (topScale / topFrameRatio) + (1f / mainFrameRatio)
                             val machineW = minOf(maxWidth, maxHeight / combinedHeightPerWidth)
-                            val topFrameH = machineW / topFrameRatio
+                            val topFrameW = machineW * topScale
+                            val topFrameH = topFrameW / topFrameRatio
                             val mainFrameH = machineW / mainFrameRatio
 
                             Column(
                                 modifier = Modifier.width(machineW),
                                 horizontalAlignment = Alignment.CenterHorizontally
                             ) {
-                                AsyncImage(
-                                    model = CHRISTMAS_SLOT_TOP_FRAME_URL,
-                                    contentDescription = "Slot Top Frame",
-                                    contentScale = ContentScale.Fit,
-                                    onSuccess = { state ->
-                                        val s = state.painter.intrinsicSize
-                                        if (s != Size.Unspecified && s.width > 0f && s.height > 0f && s.width.isFinite() && s.height.isFinite()) {
-                                            topFrameRatio = (s.width / s.height).coerceIn(0.5f, 8f)
-                                        }
-                                    },
+                                // Top Frame + Exact Screenshot Style JACKPOT Header inside the top glowing box
+                                Box(
                                     modifier = Modifier
-                                        .width(machineW)
-                                        .height(topFrameH)
-                                )
+                                        .wrapContentWidth(unbounded = true)
+                                        .width(topFrameW)
+                                        .height(topFrameH),
+                                    contentAlignment = Alignment.TopCenter
+                                ) {
+                                    AsyncImage(
+                                        model = CHRISTMAS_SLOT_TOP_FRAME_URL,
+                                        contentDescription = "Slot Top Frame",
+                                        contentScale = ContentScale.Fit,
+                                        onSuccess = { state ->
+                                            val s = state.painter.intrinsicSize
+                                            if (s != Size.Unspecified && s.width > 0f && s.height > 0f && s.width.isFinite() && s.height.isFinite()) {
+                                                topFrameRatio = (s.width / s.height).coerceIn(0.5f, 8f)
+                                            }
+                                        },
+                                        modifier = Modifier.fillMaxSize()
+                                    )
+
+                                    Column(
+                                        modifier = Modifier
+                                            .align(Alignment.TopCenter)
+                                            .padding(top = topFrameH * 0.085f),
+                                        horizontalAlignment = Alignment.CenterHorizontally,
+                                        verticalArrangement = Arrangement.spacedBy((-3).dp)
+                                    ) {
+                                        Text(
+                                            text = "JACKPOT",
+                                            color = Color(0xFFF3E8FF),
+                                            fontSize = 14.sp,
+                                            fontWeight = FontWeight.Black,
+                                            letterSpacing = 1.2.sp,
+                                            maxLines = 1,
+                                            style = TextStyle(
+                                                shadow = Shadow(
+                                                    color = Color(0xCC1E0A5E),
+                                                    offset = Offset(0f, 2f),
+                                                    blurRadius = 4f
+                                                )
+                                            )
+                                        )
+                                        Text(
+                                            text = formatJackpotNumber(jackpotAmount),
+                                            color = Color(0xFFFFE135),
+                                            fontSize = 20.sp,
+                                            fontWeight = FontWeight.Black,
+                                            letterSpacing = 0.8.sp,
+                                            maxLines = 1,
+                                            style = TextStyle(
+                                                shadow = Shadow(
+                                                    color = Color(0xE63A1200),
+                                                    offset = Offset(0f, 2.5f),
+                                                    blurRadius = 4f
+                                                )
+                                            )
+                                        )
+                                    }
+                                }
 
                                 Box(
                                     modifier = Modifier
                                         .width(machineW)
                                         .height(mainFrameH)
-                                        .offset(y = (-1).dp),
+                                        .offset(y = (-2).dp),
                                     contentAlignment = Alignment.TopCenter
                                 ) {
-                                    // 5x3 Golden Cylinder Reels with downward spin animation & colored win lines
+                                    // 5x3 Golden Cylinder Reels — height increased from the top
                                     CsSlotReelGrid(
                                         columns = reelGrid,
                                         columnStrips = columnStrips,
@@ -1777,12 +1832,12 @@ fun ChristmasSlotDemo(
                                         modifier = Modifier
                                             .align(Alignment.TopCenter)
                                             .padding(
-                                                top = mainFrameH * 0.035f,
+                                                top = mainFrameH * 0.012f,
                                                 start = machineW * 0.042f,
                                                 end = machineW * 0.042f
                                             )
                                             .fillMaxWidth()
-                                            .height(mainFrameH * 0.66f)
+                                            .height(mainFrameH * 0.685f)
                                     )
 
                                     // Main Frame image (100% natural un-stretched proportions)
