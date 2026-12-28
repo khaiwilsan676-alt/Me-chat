@@ -224,7 +224,7 @@ fun DemoGamingAndEventsPage(onBack: () -> Unit = {}) {
     val configuration = LocalConfiguration.current
     val screenHeight = configuration.screenHeightDp.dp
 
-    var activeSheet by remember { mutableStateOf(ActiveSheet.NONE) }
+    var activeSheet by remember { mutableStateOf(ActiveSheet.LOADING_60VH) }
     var isSoundOn by remember { mutableStateOf(true) }
 
     // Coins & Game State (Preserved across sheet open/close)
@@ -249,22 +249,6 @@ fun DemoGamingAndEventsPage(onBack: () -> Unit = {}) {
     Box(modifier = Modifier.fillMaxSize()) {
         // 1. Default Full-Screen Internet Protocol Background Theme
         InternetProtocolBackground(modifier = Modifier.fillMaxSize())
-
-        // 2. Bottom-Right White 4-Square Grid Icon (Opens 20VH Black Sheet)
-        Box(
-            modifier = Modifier
-                .align(Alignment.BottomEnd)
-                .navigationBarsPadding()
-                .padding(end = 18.dp, bottom = 22.dp)
-                .size(48.dp)
-                .clip(RoundedCornerShape(14.dp))
-                .background(Color.Black.copy(alpha = 0.42f))
-                .border(1.dp, Color.White.copy(alpha = 0.28f), RoundedCornerShape(14.dp))
-                .clickable { activeSheet = ActiveSheet.GAME_MENU_20VH },
-            contentAlignment = Alignment.Center
-        ) {
-            WhiteFourSquareGridIcon(modifier = Modifier.size(24.dp))
-        }
 
         // Dim Scrim when any sheet is open (Clicking outside ONLY closes 20VH menu, NOT game)
         AnimatedVisibility(
@@ -291,19 +275,6 @@ fun DemoGamingAndEventsPage(onBack: () -> Unit = {}) {
             )
         }
 
-        // 3. 20VH Black Bottom Sheet (Non-draggable, 4-column single row, Fit logo)
-        AnimatedVisibility(
-            visible = activeSheet == ActiveSheet.GAME_MENU_20VH,
-            modifier = Modifier.align(Alignment.BottomCenter),
-            enter = slideInVertically(initialOffsetY = { it }, animationSpec = tween(240)),
-            exit = slideOutVertically(targetOffsetY = { it }, animationSpec = tween(200))
-        ) {
-            GameMenuBottomSheet20VH(
-                sheetHeight = maxOf(screenHeight * 0.20f, 152.dp),
-                onOpenGrandJackpot = { activeSheet = ActiveSheet.LOADING_60VH }
-            )
-        }
-
         // 4. 60VH Loading Bottom Sheet (Non-draggable, Dimmed BG, No loading bar, Fit logo)
         AnimatedVisibility(
             visible = activeSheet == ActiveSheet.LOADING_60VH,
@@ -312,7 +283,7 @@ fun DemoGamingAndEventsPage(onBack: () -> Unit = {}) {
             exit = slideOutVertically(targetOffsetY = { it }, animationSpec = tween(200))
         ) {
             GrandJackpotLoadingSheet60VH(
-                sheetHeight = screenHeight * 0.60f,
+                sheetHeight = screenHeight,
                 isSoundOn = isSoundOn,
                 onToggleSound = { isSoundOn = !isSoundOn },
                 onClose = { activeSheet = ActiveSheet.NONE }
@@ -327,7 +298,7 @@ fun DemoGamingAndEventsPage(onBack: () -> Unit = {}) {
             exit = slideOutVertically(targetOffsetY = { it }, animationSpec = tween(200))
         ) {
             GrandJackpotGameSheet60VH(
-                sheetHeight = screenHeight * 0.60f,
+                sheetHeight = screenHeight,
                 balance = balance,
                 currentBet = currentBet,
                 canDecreaseBet = betIndex > 0,
