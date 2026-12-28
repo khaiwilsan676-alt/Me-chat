@@ -90,7 +90,7 @@ import kotlin.random.Random
 // ASSETS & CONSTANTS
 // =========================================================================
 private const val GITHUB_RAW_BASE =
-    "https://raw.githubusercontent.com/khaiwilsan676-alt/Khaidev2/main/public/"
+    "https://raw.githubusercontent.com/khaiwilsan676-alt/khai_dev2/main/public/"
 
 private const val ASSET_GAME_LOGO = "${GITHUB_RAW_BASE}IMG_20261228_143452.png"
 private const val ASSET_GAME_BG = "${GITHUB_RAW_BASE}file_00000000ddd892a78bb665b57eba3cd9.png"
@@ -220,7 +220,7 @@ private fun evaluatePaylines(
 // MAIN SCREEN: DemoGamingAndEventsPage
 // =========================================================================
 @Composable
-fun DemoGamingAndEventsPage(onBack: () -> Unit) {
+fun DemoGamingAndEventsPage(onBack: () -> Unit = {}) {
     val configuration = LocalConfiguration.current
     val screenHeight = configuration.screenHeightDp.dp
 
