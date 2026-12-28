@@ -139,10 +139,10 @@ private const val AUTO_CARD_URL = "${GITHUB_RAW_BASE}public/IMG_20261228_141544.
 private const val BALANCE_COIN_ICON_URL =
     "https://raw.githubusercontent.com/khaiwilsan676-alt/Khai-dev/main/public/file_00000000e56882119c217d508b6733dc.png"
 
-// Audio tracks from public folder (audio-only playback from MP4)
+// Separate MP4 audio tracks from public folder (audio-only playback)
 private const val GAME_BGM_URL = "${GITHUB_RAW_BASE}public/VID_20261228_043006_822_bsl.mp4"
-private const val BIG_WIN_SOUND_URL = "${GITHUB_RAW_BASE}public/VID_20261228_043006_822_bsl.mp4"
-private const val BUTTON_CLICK_SOUND_URL = "${GITHUB_RAW_BASE}public/VID_20261228_043006_822_bsl.mp4"
+private const val BUTTON_CLICK_SOUND_URL = "${GITHUB_RAW_BASE}public/VID_20261228_043544_145_bsl.mp4"
+private const val BIG_WIN_SOUND_URL = "${GITHUB_RAW_BASE}public/VID_20261228_043701_228_bsl.mp4"
 
 private val ALL_GAME_ASSETS = listOf(
     GRAND_JACKPOT_LOGO_URL,
@@ -165,8 +165,8 @@ private val ALL_GAME_ASSETS = listOf(
 
 private val ALL_AUDIO_ASSETS = listOf(
     GAME_BGM_URL,
-    BIG_WIN_SOUND_URL,
-    BUTTON_CLICK_SOUND_URL
+    BUTTON_CLICK_SOUND_URL,
+    BIG_WIN_SOUND_URL
 ).distinct()
 
 private val IpBgTop = Color(0xFF030812)
@@ -294,123 +294,185 @@ private object RemoteAudioCache {
 }
 
 private class GameAudioController(private val context: Context) {
+    private val audioLock = Any()
     private var bgmPlayer: MediaPlayer? = null
     private var bigWinPlayer: MediaPlayer? = null
     private var clickPlayer: MediaPlayer? = null
     private var clickSourcePath: String? = null
+
     @Volatile
     private var muted: Boolean = false
     @Volatile
     private var released: Boolean = false
 
-    private fun gameAudioAttributes(): AudioAttributes =
+    private fun bgmAudioAttributes(): AudioAttributes =
         AudioAttributes.Builder()
             .setUsage(AudioAttributes.USAGE_GAME)
             .setContentType(AudioAttributes.CONTENT_TYPE_MUSIC)
+            .build()
+
+    private fun sfxAudioAttributes(): AudioAttributes =
+        AudioAttributes.Builder()
+            .setUsage(AudioAttributes.USAGE_GAME)
+            .setContentType(AudioAttributes.CONTENT_TYPE_SONIFICATION)
             .build()
 
     fun setMuted(isMuted: Boolean) {
         muted = isMuted
         val bgmVol = if (isMuted) 0f else 0.55f
         val sfxVol = if (isMuted) 0f else 1.0f
-        runCatching { bgmPlayer?.setVolume(bgmVol, bgmVol) }
-        runCatching { bigWinPlayer?.setVolume(sfxVol, sfxVol) }
-        runCatching { clickPlayer?.setVolume(sfxVol, sfxVol) }
+        synchronized(audioLock) {
+            runCatching { bgmPlayer?.setVolume(bgmVol, bgmVol) }
+            runCatching { bigWinPlayer?.setVolume(sfxVol, sfxVol) }
+            runCatching { clickPlayer?.setVolume(sfxVol, sfxVol) }
+        }
     }
 
-    suspend fun startLoopingBgm(url: String) {
+    suspend fun startLoopingBgm(bgmUrl: String, clickUrl: String) {
         if (released) return
-        val file = RemoteAudioCache.load(context, url) ?: return
+        val bgmFile = RemoteAudioCache.load(context, bgmUrl)
+        val clickFile = RemoteAudioCache.load(context, clickUrl)
+
         withContext(Dispatchers.IO) {
             if (released) return@withContext
-            runCatching {
-                bgmPlayer?.release()
-                val player = MediaPlayer().apply {
-                    setAudioAttributes(gameAudioAttributes())
-                    setDataSource(file.absolutePath)
-                    isLooping = true
-                    val v = if (muted) 0f else 0.55f
-                    setVolume(v, v)
-                    prepare()
-                    start()
+
+            // Start continuous looping BGM
+            if (bgmFile != null) {
+                runCatching {
+                    val player = MediaPlayer().apply {
+                        setAudioAttributes(bgmAudioAttributes())
+                        setDataSource(bgmFile.absolutePath)
+                        isLooping = true
+                        val v = if (muted) 0f else 0.55f
+                        setVolume(v, v)
+                        prepare()
+                        start()
+                    }
+                    synchronized(audioLock) {
+                        if (released) {
+                            player.release()
+                        } else {
+                            bgmPlayer?.runCatching {
+                                if (isPlaying) stop()
+                                release()
+                            }
+                            bgmPlayer = player
+                        }
+                    }
                 }
-                if (released) {
-                    player.release()
-                } else {
-                    bgmPlayer = player
+            }
+
+            // Pre-prepare click MediaPlayer so the very first tap plays immediately
+            if (clickFile != null) {
+                runCatching {
+                    val preparedClick = MediaPlayer().apply {
+                        setAudioAttributes(sfxAudioAttributes())
+                        setDataSource(clickFile.absolutePath)
+                        isLooping = false
+                        val v = if (muted) 0f else 1.0f
+                        setVolume(v, v)
+                        prepare()
+                    }
+                    synchronized(audioLock) {
+                        if (released) {
+                            preparedClick.release()
+                        } else {
+                            clickPlayer?.runCatching {
+                                if (isPlaying) stop()
+                                release()
+                            }
+                            clickPlayer = preparedClick
+                            clickSourcePath = clickFile.absolutePath
+                        }
+                    }
                 }
             }
         }
     }
 
+    // Plays Big Win MP4 audio strictly ONCE (does NOT interrupt or repeat BGM)
     suspend fun playBigWinOnce(url: String) {
         if (released) return
         val file = RemoteAudioCache.load(context, url) ?: return
         withContext(Dispatchers.IO) {
             if (released) return@withContext
             runCatching {
-                bigWinPlayer?.runCatching {
-                    stop()
-                    release()
-                }
-                bigWinPlayer = null
-
                 val player = MediaPlayer().apply {
-                    setAudioAttributes(gameAudioAttributes())
+                    setAudioAttributes(sfxAudioAttributes())
                     setDataSource(file.absolutePath)
                     isLooping = false
                     val v = if (muted) 0f else 1.0f
                     setVolume(v, v)
                     setOnCompletionListener { mp ->
-                        runCatching { mp.release() }
-                        if (bigWinPlayer === mp) {
-                            bigWinPlayer = null
+                        synchronized(audioLock) {
+                            runCatching { mp.release() }
+                            if (bigWinPlayer === mp) {
+                                bigWinPlayer = null
+                            }
                         }
                     }
                     prepare()
-                    start()
                 }
-                if (released) {
-                    player.release()
-                } else {
+                synchronized(audioLock) {
+                    if (released) {
+                        player.release()
+                        return@synchronized
+                    }
+                    bigWinPlayer?.runCatching {
+                        if (isPlaying) stop()
+                        release()
+                    }
                     bigWinPlayer = player
+                    player.start()
                 }
             }
         }
     }
 
+    // Plays Click MP4 audio cleanly once per button tap (does NOT interrupt or repeat BGM)
     suspend fun playButtonClick(url: String) {
         if (released || muted) return
         val file = RemoteAudioCache.load(context, url) ?: return
         withContext(Dispatchers.IO) {
             if (released || muted) return@withContext
-            runCatching {
+            synchronized(audioLock) {
+                if (released || muted) return@synchronized
                 val existing = clickPlayer
-                if (existing != null && clickSourcePath == file.absolutePath) {
-                    if (existing.isPlaying) {
+                val reused = if (existing != null && clickSourcePath == file.absolutePath) {
+                    runCatching {
+                        existing.setVolume(1.0f, 1.0f)
                         existing.seekTo(0)
-                    } else {
-                        existing.seekTo(0)
-                        existing.start()
-                    }
+                        if (!existing.isPlaying) {
+                            existing.start()
+                        }
+                        true
+                    }.getOrDefault(false)
                 } else {
+                    false
+                }
+
+                if (!reused) {
                     existing?.runCatching {
-                        stop()
+                        if (isPlaying) stop()
                         release()
                     }
-                    val player = MediaPlayer().apply {
-                        setAudioAttributes(gameAudioAttributes())
-                        setDataSource(file.absolutePath)
-                        isLooping = false
-                        setVolume(0.85f, 0.85f)
-                        prepare()
-                        start()
-                    }
-                    if (released) {
-                        player.release()
-                    } else {
-                        clickPlayer = player
-                        clickSourcePath = file.absolutePath
+                    clickPlayer = null
+                    clickSourcePath = null
+                    runCatching {
+                        val player = MediaPlayer().apply {
+                            setAudioAttributes(sfxAudioAttributes())
+                            setDataSource(file.absolutePath)
+                            isLooping = false
+                            setVolume(1.0f, 1.0f)
+                            prepare()
+                            start()
+                        }
+                        if (released) {
+                            player.release()
+                        } else {
+                            clickPlayer = player
+                            clickSourcePath = file.absolutePath
+                        }
                     }
                 }
             }
@@ -419,16 +481,18 @@ private class GameAudioController(private val context: Context) {
 
     fun releaseAll() {
         released = true
-        listOf(bgmPlayer, bigWinPlayer, clickPlayer).forEach { mp ->
-            mp?.runCatching {
-                if (isPlaying) stop()
-                release()
+        synchronized(audioLock) {
+            listOf(bgmPlayer, bigWinPlayer, clickPlayer).forEach { mp ->
+                mp?.runCatching {
+                    if (isPlaying) stop()
+                    release()
+                }
             }
+            bgmPlayer = null
+            bigWinPlayer = null
+            clickPlayer = null
+            clickSourcePath = null
         }
-        bgmPlayer = null
-        bigWinPlayer = null
-        clickPlayer = null
-        clickSourcePath = null
     }
 }
 
@@ -636,7 +700,10 @@ private fun GrandJackpotMainGame(
 
     LaunchedEffect(Unit) {
         audioController.setMuted(isMuted)
-        audioController.startLoopingBgm(GAME_BGM_URL)
+        audioController.startLoopingBgm(
+            bgmUrl = GAME_BGM_URL,
+            clickUrl = BUTTON_CLICK_SOUND_URL
+        )
     }
 
     LaunchedEffect(isMuted) {
@@ -786,7 +853,7 @@ private fun GrandJackpotMainGame(
                 winningCells = evaluation.winningCells
                 winningLines = evaluation.winningLines
 
-                // Big Win celebration when win >= 2,000 (2K, 3K, or more) + play Big Win sound ONCE
+                // Big Win celebration when win >= 2,000 (2K, 3K, or more) + play Big Win sound strictly ONCE
                 if (evaluation.totalWin >= 2_000L) {
                     bigWinAmount = evaluation.totalWin
                     bigWinTriggerId += 1
@@ -979,7 +1046,7 @@ private fun GrandJackpotMainGame(
             }
         }
 
-        // BIG WIN Celebration Overlay (for 2K, 3K or more — 3D BIG WIN + Real Crackers + Flying Golden $ Coins + Counter Banner)
+        // BIG WIN Celebration Overlay (for 2K, 3K or more — 3D BIG WIN + Real Crackers + Glossy Metallic Fountain $ Coins + Counter Banner)
         if (showBigWinOverlay && bigWinAmount >= 2_000L) {
             BigWinCelebrationOverlay(
                 winAmount = bigWinAmount,
@@ -1070,6 +1137,39 @@ private data class RealCrackerBurst(
     val sparks: List<CrackerSpark>
 )
 
+private class MetallicDollarPaints {
+    private val serifBold: Typeface = Typeface.create(Typeface.SERIF, Typeface.BOLD)
+
+    val shadowPaint = Paint(Paint.ANTI_ALIAS_FLAG).apply {
+        typeface = serifBold
+        textAlign = Paint.Align.CENTER
+        style = Paint.Style.FILL
+        color = android.graphics.Color.argb(215, 92, 42, 0)
+    }
+
+    val bevelLightPaint = Paint(Paint.ANTI_ALIAS_FLAG).apply {
+        typeface = serifBold
+        textAlign = Paint.Align.CENTER
+        style = Paint.Style.FILL
+        color = android.graphics.Color.argb(245, 255, 252, 224)
+    }
+
+    val strokePaint = Paint(Paint.ANTI_ALIAS_FLAG).apply {
+        typeface = serifBold
+        textAlign = Paint.Align.CENTER
+        style = Paint.Style.STROKE
+        strokeJoin = Paint.Join.ROUND
+        color = android.graphics.Color.argb(185, 134, 70, 2)
+    }
+
+    val fillPaint = Paint(Paint.ANTI_ALIAS_FLAG).apply {
+        typeface = serifBold
+        textAlign = Paint.Align.CENTER
+        style = Paint.Style.FILL
+        color = android.graphics.Color.rgb(255, 222, 92)
+    }
+}
+
 @Composable
 private fun BigWinCelebrationOverlay(
     winAmount: Long,
@@ -1080,23 +1180,24 @@ private fun BigWinCelebrationOverlay(
 
     val titleScale = remember(triggerId) { Animatable(0.25f) }
     val counterProgress = remember(triggerId) { Animatable(0f) }
+    val coinPaints = remember { MetallicDollarPaints() }
 
+    // All coins erupt upward from lower-center fountain (NO coins dropping from top)
     val coins = remember(triggerId) {
         val rng = Random(triggerId * 7919 + winAmount.toInt())
-        List(44) { idx ->
+        List(36) {
             val sideSpread = rng.nextFloat() * 2f - 1f
-            val fromCenter = idx < 30
             FlyingGoldCoin(
-                startXFrac = if (fromCenter) 0.50f + sideSpread * 0.16f else rng.nextFloat(),
-                startYFrac = if (fromCenter) 0.62f + rng.nextFloat() * 0.12f else -0.08f - rng.nextFloat() * 0.25f,
-                vx = if (fromCenter) sideSpread * (340f + rng.nextFloat() * 340f) else (rng.nextFloat() - 0.5f) * 180f,
-                vy = if (fromCenter) -(560f + rng.nextFloat() * 520f) else (120f + rng.nextFloat() * 240f),
-                delaySec = if (fromCenter) rng.nextFloat() * 0.95f else 0.25f + rng.nextFloat() * 1.4f,
-                radiusDp = 13f + rng.nextFloat() * 10f,
-                spinSpeed = 5.5f + rng.nextFloat() * 6.5f,
+                startXFrac = 0.50f + sideSpread * 0.16f,
+                startYFrac = 0.66f + rng.nextFloat() * 0.14f,
+                vx = sideSpread * (290f + rng.nextFloat() * 340f),
+                vy = -(520f + rng.nextFloat() * 440f),
+                delaySec = rng.nextFloat() * 1.15f,
+                radiusDp = 13.5f + rng.nextFloat() * 9.5f,
+                spinSpeed = 5.2f + rng.nextFloat() * 6.0f,
                 spinPhase = rng.nextFloat() * (2f * PI.toFloat()),
-                tiltDeg = (rng.nextFloat() - 0.5f) * 55f,
-                tiltSpeed = (rng.nextFloat() - 0.5f) * 110f
+                tiltDeg = (rng.nextFloat() - 0.5f) * 50f,
+                tiltSpeed = (rng.nextFloat() - 0.5f) * 105f
             )
         }
     }
@@ -1259,7 +1360,6 @@ private fun BigWinCelebrationOverlay(
                     val alpha = ((1f - norm * norm) * flicker).coerceIn(0f, 1f)
                     if (alpha <= 0.02f) return@forEach
 
-                    // Outer glowing spark streak
                     drawLine(
                         brush = Brush.linearGradient(
                             colors = listOf(
@@ -1276,7 +1376,6 @@ private fun BigWinCelebrationOverlay(
                         cap = StrokeCap.Round
                     )
 
-                    // Bright white-hot tip point
                     drawCircle(
                         color = Color.White.copy(alpha = alpha),
                         radius = (1.6f - norm * 0.8f).coerceAtLeast(0.6f).dp.toPx(),
@@ -1306,7 +1405,6 @@ private fun BigWinCelebrationOverlay(
                 val cx = w / 2f
                 val baselineY = h * 0.72f
 
-                // Outer golden radial glow behind BIG WIN
                 drawOval(
                     brush = Brush.radialGradient(
                         colors = listOf(
@@ -1323,7 +1421,6 @@ private fun BigWinCelebrationOverlay(
 
                 val nativeCanvas = drawContext.canvas.nativeCanvas
 
-                // 1. Deep 3D Drop Shadow
                 val shadowPaint = Paint(Paint.ANTI_ALIAS_FLAG).apply {
                     typeface = baseTypeface
                     textSize = textSizePx
@@ -1336,7 +1433,6 @@ private fun BigWinCelebrationOverlay(
                 }
                 nativeCanvas.drawText(text, cx, baselineY + 5.dp.toPx(), shadowPaint)
 
-                // 2. Thick Dark Bronze/Brown Outer Bevel Stroke
                 val outerStrokePaint = Paint(Paint.ANTI_ALIAS_FLAG).apply {
                     typeface = baseTypeface
                     textSize = textSizePx
@@ -1350,7 +1446,6 @@ private fun BigWinCelebrationOverlay(
                 }
                 nativeCanvas.drawText(text, cx, baselineY, outerStrokePaint)
 
-                // 3. Warm Amber Mid Rim Stroke
                 val midStrokePaint = Paint(Paint.ANTI_ALIAS_FLAG).apply {
                     typeface = baseTypeface
                     textSize = textSizePx
@@ -1363,7 +1458,6 @@ private fun BigWinCelebrationOverlay(
                 }
                 nativeCanvas.drawText(text, cx, baselineY, midStrokePaint)
 
-                // 4. Glossy Metallic Gold Fill Gradient
                 val fillPaint = Paint(Paint.ANTI_ALIAS_FLAG).apply {
                     typeface = baseTypeface
                     textSize = textSizePx
@@ -1390,7 +1484,7 @@ private fun BigWinCelebrationOverlay(
             }
         }
 
-        // Layer 3: Flying / Tumbling Realistic 3D Metallic Golden "$" Coins
+        // Layer 3: Real Glossy 3D Metallic Golden "$" Coins erupting upward from center fountain
         Canvas(modifier = Modifier.fillMaxSize()) {
             val w = size.width
             val h = size.height
@@ -1409,7 +1503,7 @@ private fun BigWinCelebrationOverlay(
                 }
 
                 val flipScaleX = cos(coin.spinPhase + t * coin.spinSpeed).let { v ->
-                    if (abs(v) < 0.16f) if (v >= 0f) 0.16f else -0.16f else v
+                    if (abs(v) < 0.14f) if (v >= 0f) 0.14f else -0.14f else v
                 }
                 val rotDeg = coin.tiltDeg + t * coin.tiltSpeed
 
@@ -1417,12 +1511,13 @@ private fun BigWinCelebrationOverlay(
                     center = Offset(px, py),
                     radius = radiusPx,
                     flipScaleX = flipScaleX,
-                    rotationDeg = rotDeg
+                    rotationDeg = rotDeg,
+                    paints = coinPaints
                 )
             }
         }
 
-        // Layer 4: Bottom Navy-Blue Gold-Framed Win Counter Banner (exact style as screenshot: Coin + 3,000)
+        // Layer 4: Bottom Navy-Blue Gold-Framed Win Counter Banner (uses user's own Coins image icon)
         Box(
             modifier = Modifier
                 .align(Alignment.BottomCenter)
@@ -1440,7 +1535,6 @@ private fun BigWinCelebrationOverlay(
                 val innerInset = 3.5.dp.toPx()
                 val innerCorner = CornerRadius(7.dp.toPx(), 7.dp.toPx())
 
-                // Outer thick metallic gold frame
                 drawRoundRect(
                     brush = Brush.verticalGradient(
                         0.00f to Color(0xFFFFF4B8),
@@ -1452,7 +1546,6 @@ private fun BigWinCelebrationOverlay(
                     cornerRadius = outerCorner
                 )
 
-                // Dark royal-navy glossy inner plate
                 drawRoundRect(
                     brush = Brush.verticalGradient(
                         0.00f to Color(0xFF28558F),
@@ -1465,7 +1558,6 @@ private fun BigWinCelebrationOverlay(
                     cornerRadius = innerCorner
                 )
 
-                // Glossy top sheen reflection inside blue banner
                 drawRoundRect(
                     brush = Brush.verticalGradient(
                         listOf(Color.White.copy(alpha = 0.22f), Color.Transparent)
@@ -1475,7 +1567,6 @@ private fun BigWinCelebrationOverlay(
                     cornerRadius = innerCorner
                 )
 
-                // Inner thin crisp gold hairline border
                 drawRoundRect(
                     color = Color(0xAAFFE48A),
                     topLeft = Offset(innerInset, innerInset),
@@ -1490,14 +1581,13 @@ private fun BigWinCelebrationOverlay(
                 horizontalArrangement = Arrangement.spacedBy(10.dp),
                 modifier = Modifier.padding(horizontal = 16.dp)
             ) {
-                Canvas(modifier = Modifier.size(30.dp)) {
-                    drawRealisticGoldDollarCoin(
-                        center = Offset(size.width / 2f, size.height / 2f),
-                        radius = size.minDimension / 2f,
-                        flipScaleX = 1f,
-                        rotationDeg = 0f
-                    )
-                }
+                RemoteImage(
+                    url = BALANCE_COIN_ICON_URL,
+                    contentDescription = "Coins Icon",
+                    modifier = Modifier.size(32.dp),
+                    contentScale = ContentScale.Fit,
+                    placeholderColor = Color.Transparent
+                )
 
                 Text(
                     text = formatWithCommas(displayedWin),
@@ -1528,28 +1618,51 @@ private fun RealCrackerBurstSpark(
     hasCrackle: Boolean
 ): CrackerSpark = CrackerSpark(angleRad, speed, color, lengthFactor, lifeSec, hasCrackle)
 
+// Authentic Glossy 3D Minted Metallic Gold "$" Coin
 private fun DrawScope.drawRealisticGoldDollarCoin(
     center: Offset,
     radius: Float,
     flipScaleX: Float,
-    rotationDeg: Float
+    rotationDeg: Float,
+    paints: MetallicDollarPaints
 ) {
     withTransform({
         translate(left = center.x, top = center.y)
         rotate(degrees = rotationDeg, pivot = Offset.Zero)
     }) {
-        val absFlip = abs(flipScaleX).coerceIn(0.16f, 1f)
-        val thicknessPx = (1f - absFlip) * radius * 0.34f + radius * 0.08f
+        val absFlip = abs(flipScaleX).coerceIn(0.14f, 1f)
+        val thicknessPx = (1f - absFlip) * radius * 0.36f + radius * 0.09f
         val edgeShiftX = if (flipScaleX >= 0f) -thicknessPx else thicknessPx
+        val sheenOffset = flipScaleX * radius * 0.42f
 
-        // 1. 3D Coin Metallic Edge Thickness
+        // 1. Real 3D Milled Cylinder Edge (back face + connecting metal band + reeded ridges)
+        val edgeLeft = minOf(0f, edgeShiftX)
+        val edgeWidth = abs(edgeShiftX)
+        drawRect(
+            brush = Brush.verticalGradient(
+                0.00f to Color(0xFF7C4602),
+                0.22f to Color(0xFFE0A42A),
+                0.45f to Color(0xFFFFF0A8),
+                0.68f to Color(0xFF9E5B05),
+                0.88f to Color(0xFF5D3100),
+                1.00f to Color(0xFFA86A0E),
+                startY = -radius,
+                endY = radius
+            ),
+            topLeft = Offset(edgeLeft, -radius),
+            size = Size(edgeWidth, radius * 2f)
+        )
+
         withTransform({
             translate(left = edgeShiftX, top = 0f)
             scale(scaleX = absFlip, scaleY = 1f, pivot = Offset.Zero)
         }) {
             drawCircle(
                 brush = Brush.verticalGradient(
-                    colors = listOf(Color(0xFFB56E04), Color(0xFF7A4400), Color(0xFFD18A0E)),
+                    0.00f to Color(0xFF6B3900),
+                    0.35f to Color(0xFFD6951E),
+                    0.65f to Color(0xFF8B4E02),
+                    1.00f to Color(0xFF4F2700),
                     startY = -radius,
                     endY = radius
                 ),
@@ -1558,112 +1671,151 @@ private fun DrawScope.drawRealisticGoldDollarCoin(
             )
         }
 
-        // 2. Coin Face with Metallic Gold Radial Gradient + Rim + Embossed "$"
+        // Subtle milled edge reeding marks visible on coin thickness
+        if (edgeWidth > 1.5f) {
+            val ridgeCount = 7
+            for (rIdx in 1..ridgeCount) {
+                val ry = -radius * 0.78f + (rIdx.toFloat() / (ridgeCount + 1)) * (radius * 1.56f)
+                drawLine(
+                    color = if (rIdx % 2 == 0) Color(0x70FFF6C8) else Color(0x804A2400),
+                    start = Offset(edgeLeft, ry),
+                    end = Offset(edgeLeft + edgeWidth, ry),
+                    strokeWidth = (radius * 0.055f).coerceAtLeast(0.8f)
+                )
+            }
+        }
+
+        // 2. Front Polished Metallic Coin Face
         withTransform({
             scale(scaleX = absFlip, scaleY = 1f, pivot = Offset.Zero)
         }) {
-            // Outer beveled gold disc
+            // Outer machined 24K gold bevel rim (dynamic anisotropic metallic gradient)
             drawCircle(
                 brush = Brush.linearGradient(
-                    colors = listOf(
-                        Color(0xFFFFF8C2),
-                        Color(0xFFFFD43B),
-                        Color(0xFFD68908),
-                        Color(0xFFFFE46B)
-                    ),
-                    start = Offset(-radius, -radius),
-                    end = Offset(radius, radius)
+                    0.00f to Color(0xFFFFFDE6),
+                    0.20f to Color(0xFFFFD84D),
+                    0.46f to Color(0xFFA66004),
+                    0.72f to Color(0xFFFFE574),
+                    0.90f to Color(0xFF8C4C02),
+                    1.00f to Color(0xFFFFF2AE),
+                    start = Offset(-radius + sheenOffset, -radius),
+                    end = Offset(radius + sheenOffset, radius)
                 ),
                 radius = radius,
                 center = Offset.Zero
             )
 
-            // Recessed inner gold face
+            // Crisp dark metallic outer contour for realism
             drawCircle(
-                brush = Brush.radialGradient(
-                    colors = listOf(
-                        Color(0xFFFFF3A8),
-                        Color(0xFFFFC929),
-                        Color(0xFFCC7C06)
-                    ),
-                    center = Offset(-radius * 0.25f, -radius * 0.25f),
-                    radius = radius * 1.25f
-                ),
-                radius = radius * 0.80f,
-                center = Offset.Zero
-            )
-
-            // Inner metallic rim groove
-            drawCircle(
-                color = Color(0xAA8F4F00),
-                radius = radius * 0.80f,
-                center = Offset.Zero,
-                style = Stroke(width = radius * 0.09f)
-            )
-            drawCircle(
-                color = Color(0x99FFF7C4),
-                radius = radius * 0.87f,
+                color = Color(0xCC613200),
+                radius = radius - radius * 0.025f,
                 center = Offset.Zero,
                 style = Stroke(width = radius * 0.05f)
             )
 
-            // Glossy diagonal specular highlight
-            drawOval(
-                brush = Brush.verticalGradient(
-                    colors = listOf(Color.White.copy(alpha = 0.45f), Color.Transparent),
-                    startY = -radius * 0.72f,
-                    endY = -radius * 0.05f
+            // Raised rim specular catchlight (top-left) + shadow bevel (bottom-right)
+            drawArc(
+                color = Color(0xEEFFFDE8),
+                startAngle = 195f,
+                sweepAngle = 105f,
+                useCenter = false,
+                topLeft = Offset(-radius * 0.93f, -radius * 0.93f),
+                size = Size(radius * 1.86f, radius * 1.86f),
+                style = Stroke(width = radius * 0.06f, cap = StrokeCap.Round)
+            )
+            drawArc(
+                color = Color(0xAA6A3700),
+                startAngle = 15f,
+                sweepAngle = 110f,
+                useCenter = false,
+                topLeft = Offset(-radius * 0.93f, -radius * 0.93f),
+                size = Size(radius * 1.86f, radius * 1.86f),
+                style = Stroke(width = radius * 0.055f, cap = StrokeCap.Round)
+            )
+
+            // Inner stamped recessed gold medallion surface
+            drawCircle(
+                brush = Brush.linearGradient(
+                    0.00f to Color(0xFFB36B06),
+                    0.24f to Color(0xFFF6C230),
+                    0.48f to Color(0xFFFFF7BF),
+                    0.70f to Color(0xFFD98B0A),
+                    1.00f to Color(0xFF8F4F03),
+                    start = Offset(-radius * 0.85f + sheenOffset * 0.7f, -radius * 0.85f),
+                    end = Offset(radius * 0.85f + sheenOffset * 0.7f, radius * 0.85f)
                 ),
-                topLeft = Offset(-radius * 0.52f, -radius * 0.70f),
-                size = Size(radius * 1.04f, radius * 0.56f)
+                radius = radius * 0.79f,
+                center = Offset.Zero
             )
 
-            // Embossed "$" symbol (dark shadow + bright gold stroke)
-            val sPath = Path().apply {
-                moveTo(radius * 0.26f, -radius * 0.25f)
-                cubicTo(
-                    radius * 0.22f, -radius * 0.42f,
-                    -radius * 0.26f, -radius * 0.42f,
-                    -radius * 0.26f, -radius * 0.16f
-                )
-                cubicTo(
-                    -radius * 0.26f, radius * 0.04f,
-                    radius * 0.28f, -radius * 0.02f,
-                    radius * 0.28f, radius * 0.18f
-                )
-                cubicTo(
-                    radius * 0.28f, radius * 0.42f,
-                    -radius * 0.24f, radius * 0.44f,
-                    -radius * 0.28f, radius * 0.24f
+            // Recessed inner ring groove (dark inner shadow + sharp bright inner lip)
+            drawCircle(
+                color = Color(0xCC753B00),
+                radius = radius * 0.79f,
+                center = Offset.Zero,
+                style = Stroke(width = radius * 0.075f)
+            )
+            drawCircle(
+                color = Color(0xCCFFF9CF),
+                radius = radius * 0.735f,
+                center = Offset.Zero,
+                style = Stroke(width = radius * 0.035f)
+            )
+
+            // Sweeping glossy mirror reflection across the metal face
+            drawOval(
+                brush = Brush.linearGradient(
+                    colors = listOf(
+                        Color.Transparent,
+                        Color.White.copy(alpha = 0.56f),
+                        Color(0x66FFF6C2),
+                        Color.Transparent
+                    ),
+                    start = Offset(-radius * 0.75f + sheenOffset * 0.8f, -radius * 0.75f),
+                    end = Offset(radius * 0.55f + sheenOffset * 0.8f, radius * 0.25f)
+                ),
+                topLeft = Offset(-radius * 0.68f, -radius * 0.72f),
+                size = Size(radius * 1.36f, radius * 0.86f)
+            )
+
+            // Die-struck 3D embossed bold serif "$" stamp
+            val dollarTextSize = radius * 1.16f
+            paints.shadowPaint.textSize = dollarTextSize
+            paints.bevelLightPaint.textSize = dollarTextSize
+            paints.strokePaint.textSize = dollarTextSize
+            paints.strokePaint.strokeWidth = (radius * 0.06f).coerceAtLeast(1f)
+            paints.fillPaint.textSize = dollarTextSize
+
+            val fm = paints.fillPaint.fontMetrics
+            val baselineY = -(fm.ascent + fm.descent) / 2f
+            val nc = drawContext.canvas.nativeCanvas
+
+            // Bottom-right dark bronze cast shadow
+            nc.drawText("$", radius * 0.055f, baselineY + radius * 0.065f, paints.shadowPaint)
+            // Top-left bright metallic bevel highlight
+            nc.drawText("$", -radius * 0.032f, baselineY - radius * 0.032f, paints.bevelLightPaint)
+            // Crisp dark gold edge contour + polished gold fill
+            nc.drawText("$", 0f, baselineY, paints.strokePaint)
+            nc.drawText("$", 0f, baselineY, paints.fillPaint)
+
+            // Crisp specular glint sparkle on upper-left rim when coin catches light
+            if (absFlip > 0.58f) {
+                val glintAlpha = ((absFlip - 0.58f) / 0.42f * 0.85f).coerceIn(0f, 0.85f)
+                val glintPos = Offset(-radius * 0.46f, -radius * 0.52f)
+                drawCircle(
+                    brush = Brush.radialGradient(
+                        colors = listOf(
+                            Color.White.copy(alpha = glintAlpha),
+                            Color(0xFFFFF4B8).copy(alpha = glintAlpha * 0.45f),
+                            Color.Transparent
+                        ),
+                        center = glintPos,
+                        radius = radius * 0.28f
+                    ),
+                    radius = radius * 0.28f,
+                    center = glintPos
                 )
             }
-            val dollarStroke = Stroke(
-                width = radius * 0.15f,
-                cap = StrokeCap.Round,
-                join = StrokeJoin.Round
-            )
-
-            // Shadow pass for 3D emboss
-            withTransform({ translate(left = radius * 0.04f, top = radius * 0.05f) }) {
-                drawLine(
-                    color = Color(0xB3824300),
-                    start = Offset(0f, -radius * 0.50f),
-                    end = Offset(0f, radius * 0.50f),
-                    strokeWidth = radius * 0.13f,
-                    cap = StrokeCap.Round
-                )
-                drawPath(path = sPath, color = Color(0xB3824300), style = dollarStroke)
-            }
-
-            // Bright gold highlight pass
-            drawLine(
-                color = Color(0xFFFFF5B8),
-                start = Offset(0f, -radius * 0.50f),
-                end = Offset(0f, radius * 0.50f),
-                strokeWidth = radius * 0.11f,
-                cap = StrokeCap.Round
-            )
-            drawPath(path = sPath, color = Color(0xFFFFF5B8), style = dollarStroke)
         }
     }
 }
@@ -2050,7 +2202,6 @@ private fun BottomControlDock(
             val outerCorner = CornerRadius(16.dp.toPx(), 16.dp.toPx())
             val innerCorner = CornerRadius(13.dp.toPx(), 13.dp.toPx())
 
-            // Outer dark metallic crimson chassis
             drawRoundRect(
                 brush = Brush.verticalGradient(
                     0.00f to Color(0xFF7D242C),
@@ -2062,7 +2213,6 @@ private fun BottomControlDock(
                 cornerRadius = outerCorner
             )
 
-            // Recessed dark wine tray behind the 4 control cards
             val inset = 3.dp.toPx()
             drawRoundRect(
                 brush = Brush.verticalGradient(
@@ -2076,7 +2226,6 @@ private fun BottomControlDock(
                 cornerRadius = innerCorner
             )
 
-            // Outer metallic copper-gold rim border
             drawRoundRect(
                 brush = Brush.verticalGradient(
                     0.00f to Color(0xFFD98772),
@@ -2091,7 +2240,6 @@ private fun BottomControlDock(
                 style = Stroke(width = 1.6.dp.toPx())
             )
 
-            // Specular bright top rim highlight across the dock bar
             drawLine(
                 brush = Brush.horizontalGradient(
                     0.00f to Color.Transparent,
@@ -2106,7 +2254,6 @@ private fun BottomControlDock(
                 cap = StrokeCap.Round
             )
 
-            // Subtle warm bottom rim reflection
             drawLine(
                 brush = Brush.horizontalGradient(
                     0.00f to Color.Transparent,
@@ -2355,7 +2502,6 @@ private fun BetCircleButton(
                 center = c
             )
 
-            // Glossy top crescent highlight
             drawOval(
                 brush = Brush.verticalGradient(
                     colors = listOf(Color.White.copy(alpha = 0.42f), Color.Transparent)
@@ -2364,7 +2510,6 @@ private fun BetCircleButton(
                 size = Size(w * 0.68f, h * 0.36f)
             )
 
-            // Subtle metallic violet rim
             drawCircle(
                 brush = Brush.verticalGradient(
                     listOf(Color(0xFFD6B4FF), Color(0xFF4E1B85))
@@ -2414,13 +2559,11 @@ private fun RulesModalOverlay(onDismiss: () -> Unit) {
         ) {
             val headerHeightDp = 52.dp
 
-            // Clean Card Background + Solid Gold Border
             Canvas(modifier = Modifier.fillMaxSize()) {
                 val w = size.width
                 val h = size.height
                 val radius = 18.dp.toPx()
 
-                // Deep wine-maroon card body
                 drawRoundRect(
                     brush = Brush.verticalGradient(
                         0.00f to Color(0xFF33060F),
@@ -2430,7 +2573,6 @@ private fun RulesModalOverlay(onDismiss: () -> Unit) {
                     cornerRadius = CornerRadius(radius, radius)
                 )
 
-                // Clean golden border (no shining or flares)
                 drawRoundRect(
                     color = Color(0xFFD59B4E),
                     topLeft = Offset(1.dp.toPx(), 1.dp.toPx()),
@@ -2446,7 +2588,6 @@ private fun RulesModalOverlay(onDismiss: () -> Unit) {
                     .padding(1.5.dp)
                     .clip(RoundedCornerShape(17.dp))
             ) {
-                // Header Bar: Crimson gradient + Centered RULES + Right X Circle
                 Box(
                     modifier = Modifier
                         .fillMaxWidth()
@@ -2496,7 +2637,6 @@ private fun RulesModalOverlay(onDismiss: () -> Unit) {
                     }
                 }
 
-                // Clean Gold Header Divider (no shining)
                 Box(
                     modifier = Modifier
                         .fillMaxWidth()
@@ -2504,7 +2644,6 @@ private fun RulesModalOverlay(onDismiss: () -> Unit) {
                         .background(Color(0xFFD59B4E))
                 )
 
-                // Body Area
                 Column(
                     modifier = Modifier
                         .fillMaxSize()
@@ -2521,7 +2660,6 @@ private fun RulesModalOverlay(onDismiss: () -> Unit) {
 
                     Spacer(modifier = Modifier.height(10.dp))
 
-                    // Segmented Tab Control: Payouts | Paylines
                     Row(
                         modifier = Modifier
                             .fillMaxWidth()
@@ -2547,7 +2685,6 @@ private fun RulesModalOverlay(onDismiss: () -> Unit) {
 
                     Spacer(modifier = Modifier.height(12.dp))
 
-                    // Tab Content
                     Box(
                         modifier = Modifier
                             .fillMaxWidth()
@@ -2716,7 +2853,6 @@ private fun RulesPaylinesContent() {
             modifier = Modifier.fillMaxWidth()
         )
 
-        // 5 Mini 3x3 Payline Grid Diagrams
         Row(
             modifier = Modifier.fillMaxWidth(),
             horizontalArrangement = Arrangement.SpaceBetween,
@@ -2730,7 +2866,6 @@ private fun RulesPaylinesContent() {
             }
         }
 
-        // Numbered Rules List
         Column(verticalArrangement = Arrangement.spacedBy(11.dp)) {
             RuleNumberedRow(
                 number = "1.",
@@ -2750,7 +2885,6 @@ private fun RulesPaylinesContent() {
             )
         }
 
-        // Example Card Box
         Column(
             modifier = Modifier
                 .fillMaxWidth()
