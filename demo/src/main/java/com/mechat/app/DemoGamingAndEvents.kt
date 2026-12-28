@@ -628,8 +628,8 @@ fun DemoGamingAndEventsPage(onBack: () -> Unit = {}) {
         }
 
         if (showChristmasSlot) {
-            ChristmasSlotDemoScreen(
-                onBack = { showChristmasSlot = false }
+            ChristmasSlotDemo(
+                onClose = { showChristmasSlot = false }
             )
         }
 
