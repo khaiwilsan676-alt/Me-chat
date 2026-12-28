@@ -245,7 +245,7 @@ fun DemoGamingAndEventsPage(onBack: () -> Unit = {}) {
 
     BoxWithConstraints(modifier = Modifier.fillMaxSize()) {
         val menuSheetHeight = maxHeight * 0.20f
-        val gameSheetHeight = maxHeight * 0.55f
+        val gameSheetHeight = maxHeight * 0.63f
 
         InternetProtocolBackground(modifier = Modifier.fillMaxSize())
 
