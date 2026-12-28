@@ -1,6 +1,13 @@
 package com.mechat.app
 
+import android.content.Context
 import android.graphics.BitmapFactory
+import android.graphics.LinearGradient
+import android.graphics.Paint
+import android.graphics.Shader
+import android.graphics.Typeface
+import android.media.AudioAttributes
+import android.media.MediaPlayer
 import androidx.compose.animation.core.Animatable
 import androidx.compose.animation.core.CubicBezierEasing
 import androidx.compose.animation.core.FastOutSlowInEasing
@@ -40,8 +47,10 @@ import androidx.compose.material3.ModalBottomSheet
 import androidx.compose.material3.Text
 import androidx.compose.material3.rememberModalBottomSheetState
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.DisposableEffect
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
+import androidx.compose.runtime.mutableFloatStateOf
 import androidx.compose.runtime.mutableIntStateOf
 import androidx.compose.runtime.mutableLongStateOf
 import androidx.compose.runtime.mutableStateListOf
@@ -49,6 +58,7 @@ import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.rememberCoroutineScope
 import androidx.compose.runtime.setValue
+import androidx.compose.runtime.withFrameNanos
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
@@ -66,9 +76,13 @@ import androidx.compose.ui.graphics.Shadow
 import androidx.compose.ui.graphics.StrokeCap
 import androidx.compose.ui.graphics.StrokeJoin
 import androidx.compose.ui.graphics.asImageBitmap
+import androidx.compose.ui.graphics.drawscope.DrawScope
 import androidx.compose.ui.graphics.drawscope.Stroke
+import androidx.compose.ui.graphics.drawscope.withTransform
 import androidx.compose.ui.graphics.graphicsLayer
+import androidx.compose.ui.graphics.nativeCanvas
 import androidx.compose.ui.layout.ContentScale
+import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.platform.LocalDensity
 import androidx.compose.ui.text.TextStyle
 import androidx.compose.ui.text.font.FontFamily
@@ -86,12 +100,18 @@ import kotlinx.coroutines.coroutineScope
 import kotlinx.coroutines.delay
 import kotlinx.coroutines.launch
 import kotlinx.coroutines.withContext
+import java.io.File
 import java.net.HttpURLConnection
 import java.net.URL
 import java.util.Locale
 import java.util.concurrent.ConcurrentHashMap
+import kotlin.math.PI
+import kotlin.math.abs
+import kotlin.math.cos
+import kotlin.math.exp
 import kotlin.math.floor
 import kotlin.math.roundToLong
+import kotlin.math.sin
 import kotlin.random.Random
 
 private const val GITHUB_RAW_BASE =
@@ -119,6 +139,11 @@ private const val AUTO_CARD_URL = "${GITHUB_RAW_BASE}public/IMG_20261228_141544.
 private const val BALANCE_COIN_ICON_URL =
     "https://raw.githubusercontent.com/khaiwilsan676-alt/Khai-dev/main/public/file_00000000e56882119c217d508b6733dc.png"
 
+// Audio tracks from public folder (audio-only playback from MP4)
+private const val GAME_BGM_URL = "${GITHUB_RAW_BASE}public/VID_20261228_043006_822_bsl.mp4"
+private const val BIG_WIN_SOUND_URL = "${GITHUB_RAW_BASE}public/VID_20261228_043006_822_bsl.mp4"
+private const val BUTTON_CLICK_SOUND_URL = "${GITHUB_RAW_BASE}public/VID_20261228_043006_822_bsl.mp4"
+
 private val ALL_GAME_ASSETS = listOf(
     GRAND_JACKPOT_LOGO_URL,
     GRAND_JACKPOT_BG_URL,
@@ -137,6 +162,12 @@ private val ALL_GAME_ASSETS = listOf(
     AUTO_CARD_URL,
     BALANCE_COIN_ICON_URL
 )
+
+private val ALL_AUDIO_ASSETS = listOf(
+    GAME_BGM_URL,
+    BIG_WIN_SOUND_URL,
+    BUTTON_CLICK_SOUND_URL
+).distinct()
 
 private val IpBgTop = Color(0xFF030812)
 private val IpBgMid = Color(0xFF07162B)
@@ -218,9 +249,193 @@ private object RemoteBitmapCache {
     }
 }
 
+private object RemoteAudioCache {
+    private val map = ConcurrentHashMap<String, File>()
+
+    suspend fun load(context: Context, url: String): File? {
+        map[url]?.takeIf { it.exists() && it.length() > 0L }?.let { return it }
+        val file = withContext(Dispatchers.IO) {
+            runCatching {
+                val cacheDir = File(context.cacheDir, "mechat_game_audio").apply { mkdirs() }
+                val fileName = "${url.hashCode().toUInt()}.mp4"
+                val targetFile = File(cacheDir, fileName)
+                if (targetFile.exists() && targetFile.length() > 0L) {
+                    return@runCatching targetFile
+                }
+                val tempFile = File(cacheDir, "$fileName.tmp")
+                val connection = (URL(url).openConnection() as HttpURLConnection).apply {
+                    connectTimeout = 15_000
+                    readTimeout = 20_000
+                    doInput = true
+                }
+                try {
+                    connection.inputStream.use { input ->
+                        tempFile.outputStream().use { output ->
+                            input.copyTo(output)
+                        }
+                    }
+                    if (tempFile.length() > 0L) {
+                        tempFile.renameTo(targetFile)
+                        targetFile
+                    } else {
+                        tempFile.delete()
+                        null
+                    }
+                } finally {
+                    connection.disconnect()
+                }
+            }.getOrNull()
+        }
+        if (file != null) {
+            map[url] = file
+        }
+        return file
+    }
+}
+
+private class GameAudioController(private val context: Context) {
+    private var bgmPlayer: MediaPlayer? = null
+    private var bigWinPlayer: MediaPlayer? = null
+    private var clickPlayer: MediaPlayer? = null
+    private var clickSourcePath: String? = null
+    @Volatile
+    private var muted: Boolean = false
+    @Volatile
+    private var released: Boolean = false
+
+    private fun gameAudioAttributes(): AudioAttributes =
+        AudioAttributes.Builder()
+            .setUsage(AudioAttributes.USAGE_GAME)
+            .setContentType(AudioAttributes.CONTENT_TYPE_MUSIC)
+            .build()
+
+    fun setMuted(isMuted: Boolean) {
+        muted = isMuted
+        val bgmVol = if (isMuted) 0f else 0.55f
+        val sfxVol = if (isMuted) 0f else 1.0f
+        runCatching { bgmPlayer?.setVolume(bgmVol, bgmVol) }
+        runCatching { bigWinPlayer?.setVolume(sfxVol, sfxVol) }
+        runCatching { clickPlayer?.setVolume(sfxVol, sfxVol) }
+    }
+
+    suspend fun startLoopingBgm(url: String) {
+        if (released) return
+        val file = RemoteAudioCache.load(context, url) ?: return
+        withContext(Dispatchers.IO) {
+            if (released) return@withContext
+            runCatching {
+                bgmPlayer?.release()
+                val player = MediaPlayer().apply {
+                    setAudioAttributes(gameAudioAttributes())
+                    setDataSource(file.absolutePath)
+                    isLooping = true
+                    val v = if (muted) 0f else 0.55f
+                    setVolume(v, v)
+                    prepare()
+                    start()
+                }
+                if (released) {
+                    player.release()
+                } else {
+                    bgmPlayer = player
+                }
+            }
+        }
+    }
+
+    suspend fun playBigWinOnce(url: String) {
+        if (released) return
+        val file = RemoteAudioCache.load(context, url) ?: return
+        withContext(Dispatchers.IO) {
+            if (released) return@withContext
+            runCatching {
+                bigWinPlayer?.runCatching {
+                    stop()
+                    release()
+                }
+                bigWinPlayer = null
+
+                val player = MediaPlayer().apply {
+                    setAudioAttributes(gameAudioAttributes())
+                    setDataSource(file.absolutePath)
+                    isLooping = false
+                    val v = if (muted) 0f else 1.0f
+                    setVolume(v, v)
+                    setOnCompletionListener { mp ->
+                        runCatching { mp.release() }
+                        if (bigWinPlayer === mp) {
+                            bigWinPlayer = null
+                        }
+                    }
+                    prepare()
+                    start()
+                }
+                if (released) {
+                    player.release()
+                } else {
+                    bigWinPlayer = player
+                }
+            }
+        }
+    }
+
+    suspend fun playButtonClick(url: String) {
+        if (released || muted) return
+        val file = RemoteAudioCache.load(context, url) ?: return
+        withContext(Dispatchers.IO) {
+            if (released || muted) return@withContext
+            runCatching {
+                val existing = clickPlayer
+                if (existing != null && clickSourcePath == file.absolutePath) {
+                    if (existing.isPlaying) {
+                        existing.seekTo(0)
+                    } else {
+                        existing.seekTo(0)
+                        existing.start()
+                    }
+                } else {
+                    existing?.runCatching {
+                        stop()
+                        release()
+                    }
+                    val player = MediaPlayer().apply {
+                        setAudioAttributes(gameAudioAttributes())
+                        setDataSource(file.absolutePath)
+                        isLooping = false
+                        setVolume(0.85f, 0.85f)
+                        prepare()
+                        start()
+                    }
+                    if (released) {
+                        player.release()
+                    } else {
+                        clickPlayer = player
+                        clickSourcePath = file.absolutePath
+                    }
+                }
+            }
+        }
+    }
+
+    fun releaseAll() {
+        released = true
+        listOf(bgmPlayer, bigWinPlayer, clickPlayer).forEach { mp ->
+            mp?.runCatching {
+                if (isPlaying) stop()
+                release()
+            }
+        }
+        bgmPlayer = null
+        bigWinPlayer = null
+        clickPlayer = null
+        clickSourcePath = null
+    }
+}
+
 @OptIn(ExperimentalMaterial3Api::class)
 @Composable
 fun DemoGamingAndEventsPage(onBack: () -> Unit = {}) {
+    val context = LocalContext.current
     var showMenuSheet by remember { mutableStateOf(false) }
     var showGameSheet by remember { mutableStateOf(false) }
     var isGameLoading by remember { mutableStateOf(true) }
@@ -234,7 +449,10 @@ fun DemoGamingAndEventsPage(onBack: () -> Unit = {}) {
             val minLoadingTime = async { delay(2_000) }
             val preloadAll = async {
                 coroutineScope {
-                    ALL_GAME_ASSETS.map { url -> async { RemoteBitmapCache.load(url) } }.awaitAll()
+                    val imageJobs = ALL_GAME_ASSETS.map { url -> async { RemoteBitmapCache.load(url) } }
+                    val audioJobs = ALL_AUDIO_ASSETS.map { url -> async { RemoteAudioCache.load(context, url) } }
+                    imageJobs.awaitAll()
+                    audioJobs.awaitAll()
                 }
             }
             minLoadingTime.await()
@@ -245,7 +463,7 @@ fun DemoGamingAndEventsPage(onBack: () -> Unit = {}) {
 
     BoxWithConstraints(modifier = Modifier.fillMaxSize()) {
         val menuSheetHeight = maxHeight * 0.20f
-        val gameSheetHeight = maxHeight * 0.63f
+        val gameSheetHeight = maxHeight * 0.60f
 
         InternetProtocolBackground(modifier = Modifier.fillMaxSize())
 
@@ -316,14 +534,14 @@ fun DemoGamingAndEventsPage(onBack: () -> Unit = {}) {
             }
         }
 
-        // 55VH Fixed Non-Draggable Game Overlay (cannot be dragged down by hand, allows frame overflow without crop)
+        // 60VH Fixed Non-Draggable Game Overlay (cannot be dragged down by hand, allows frame overflow without crop)
         if (showGameSheet) {
             Box(
                 modifier = Modifier
                     .fillMaxSize()
                     .zIndex(20f)
             ) {
-                // Scrim behind the 55VH sheet (blocks accidental clicks/drags)
+                // Scrim behind the 60VH sheet (blocks accidental clicks/drags)
                 Box(
                     modifier = Modifier
                         .fillMaxSize()
@@ -335,7 +553,7 @@ fun DemoGamingAndEventsPage(onBack: () -> Unit = {}) {
                         )
                 )
 
-                // 55VH Container anchored at bottom (NO clipping on parent so slot frame is never cropped)
+                // 60VH Container anchored at bottom (NO clipping on parent so slot frame is never cropped)
                 Box(
                     modifier = Modifier
                         .align(Alignment.BottomCenter)
@@ -364,7 +582,7 @@ fun DemoGamingAndEventsPage(onBack: () -> Unit = {}) {
                         )
                     }
 
-                    // Unclipped content layer (slot machine frame can extend past 55VH top without cropping)
+                    // Unclipped content layer (slot machine frame can extend past top without cropping)
                     if (isGameLoading) {
                         Column(
                             modifier = Modifier.align(Alignment.Center),
@@ -412,7 +630,24 @@ private fun GrandJackpotMainGame(
     onToggleMute: () -> Unit,
     onClose: () -> Unit
 ) {
+    val context = LocalContext.current
     val scope = rememberCoroutineScope()
+    val audioController = remember(context) { GameAudioController(context.applicationContext) }
+
+    LaunchedEffect(Unit) {
+        audioController.setMuted(isMuted)
+        audioController.startLoopingBgm(GAME_BGM_URL)
+    }
+
+    LaunchedEffect(isMuted) {
+        audioController.setMuted(isMuted)
+    }
+
+    DisposableEffect(Unit) {
+        onDispose {
+            audioController.releaseAll()
+        }
+    }
 
     var reels by remember {
         mutableStateOf(
@@ -433,6 +668,9 @@ private fun GrandJackpotMainGame(
     var isAutoOn by remember { mutableStateOf(false) }
     var isSpinning by remember { mutableStateOf(false) }
     var lastWinAmount by remember { mutableLongStateOf(0L) }
+    var showBigWinOverlay by remember { mutableStateOf(false) }
+    var bigWinAmount by remember { mutableLongStateOf(0L) }
+    var bigWinTriggerId by remember { mutableIntStateOf(0) }
     var winningCells by remember { mutableStateOf<Set<Pair<Int, Int>>>(emptySet()) }
     var winningLines by remember { mutableStateOf<List<PaylineDiagramType>>(emptyList()) }
     var activePopup by remember { mutableStateOf(GamePopup.NONE) }
@@ -449,6 +687,12 @@ private fun GrandJackpotMainGame(
     }
 
     val currentBet = BetSteps[betIndex]
+
+    fun playClickSound() {
+        scope.launch {
+            audioController.playButtonClick(BUTTON_CLICK_SOUND_URL)
+        }
+    }
 
     fun pickWeightedSymbol(): SlotSymbol {
         val roll = Random.nextInt(100)
@@ -486,8 +730,11 @@ private fun GrandJackpotMainGame(
         return WinEvaluation(totalWin, winCoords, matchedLines)
     }
 
-    fun triggerSpin() {
+    fun triggerSpin(fromButtonClick: Boolean = false) {
         if (isSpinning) return
+        if (fromButtonClick) {
+            playClickSound()
+        }
         if (balance < currentBet) {
             isAutoOn = false
             return
@@ -496,6 +743,7 @@ private fun GrandJackpotMainGame(
         scope.launch {
             isSpinning = true
             lastWinAmount = 0L
+            showBigWinOverlay = false
             winningCells = emptySet()
             winningLines = emptyList()
             balance -= currentBet
@@ -537,6 +785,16 @@ private fun GrandJackpotMainGame(
                 lastWinAmount = evaluation.totalWin
                 winningCells = evaluation.winningCells
                 winningLines = evaluation.winningLines
+
+                // Big Win celebration when win >= 2,000 (2K, 3K, or more) + play Big Win sound ONCE
+                if (evaluation.totalWin >= 2_000L) {
+                    bigWinAmount = evaluation.totalWin
+                    bigWinTriggerId += 1
+                    showBigWinOverlay = true
+                    launch {
+                        audioController.playBigWinOnce(BIG_WIN_SOUND_URL)
+                    }
+                }
             }
 
             historyList.add(
@@ -555,12 +813,12 @@ private fun GrandJackpotMainGame(
         }
     }
 
-    LaunchedEffect(isAutoOn, isSpinning) {
-        if (isAutoOn && !isSpinning) {
+    LaunchedEffect(isAutoOn, isSpinning, showBigWinOverlay) {
+        if (isAutoOn && !isSpinning && !showBigWinOverlay) {
             delay(850)
-            if (isAutoOn && !isSpinning) {
+            if (isAutoOn && !isSpinning && !showBigWinOverlay) {
                 if (balance >= currentBet) {
-                    triggerSpin()
+                    triggerSpin(fromButtonClick = false)
                 } else {
                     isAutoOn = false
                 }
@@ -628,7 +886,7 @@ private fun GrandJackpotMainGame(
                         .offset(y = (-8).dp)
                         .clickable(
                             enabled = !isSpinning,
-                            onClick = { triggerSpin() }
+                            onClick = { triggerSpin(fromButtonClick = true) }
                         ),
                     contentAlignment = Alignment.Center
                 ) {
@@ -673,10 +931,23 @@ private fun GrandJackpotMainGame(
                 isSpinning = isSpinning,
                 canDecreaseBet = betIndex > 0 && !isSpinning,
                 canIncreaseBet = betIndex < BetSteps.lastIndex && !isSpinning,
-                onDecreaseBet = { if (betIndex > 0 && !isSpinning) betIndex -= 1 },
-                onIncreaseBet = { if (betIndex < BetSteps.lastIndex && !isSpinning) betIndex += 1 },
-                onToggleAuto = { isAutoOn = !isAutoOn },
-                onSpin = { triggerSpin() },
+                onDecreaseBet = {
+                    if (betIndex > 0 && !isSpinning) {
+                        playClickSound()
+                        betIndex -= 1
+                    }
+                },
+                onIncreaseBet = {
+                    if (betIndex < BetSteps.lastIndex && !isSpinning) {
+                        playClickSound()
+                        betIndex += 1
+                    }
+                },
+                onToggleAuto = {
+                    playClickSound()
+                    isAutoOn = !isAutoOn
+                },
+                onSpin = { triggerSpin(fromButtonClick = true) },
                 modifier = Modifier
                     .fillMaxWidth()
                     .height(80.dp)
@@ -684,8 +955,8 @@ private fun GrandJackpotMainGame(
             )
         }
 
-        // Floating Win Pill Overlay
-        if (lastWinAmount > 0L && !isSpinning) {
+        // Standard Floating Win Pill Overlay (for wins below 2,000)
+        if (lastWinAmount in 1L until 2_000L && !isSpinning) {
             Box(
                 modifier = Modifier
                     .align(Alignment.Center)
@@ -706,6 +977,15 @@ private fun GrandJackpotMainGame(
                     fontWeight = FontWeight.ExtraBold
                 )
             }
+        }
+
+        // BIG WIN Celebration Overlay (for 2K, 3K or more — 3D BIG WIN + Real Crackers + Flying Golden $ Coins + Counter Banner)
+        if (showBigWinOverlay && bigWinAmount >= 2_000L) {
+            BigWinCelebrationOverlay(
+                winAmount = bigWinAmount,
+                triggerId = bigWinTriggerId,
+                onDismiss = { showBigWinOverlay = false }
+            )
         }
 
         // Top Bar Controls overlaid on top corners (smaller icons)
@@ -761,6 +1041,633 @@ private fun GrandJackpotMainGame(
     }
 }
 
+private data class FlyingGoldCoin(
+    val startXFrac: Float,
+    val startYFrac: Float,
+    val vx: Float,
+    val vy: Float,
+    val delaySec: Float,
+    val radiusDp: Float,
+    val spinSpeed: Float,
+    val spinPhase: Float,
+    val tiltDeg: Float,
+    val tiltSpeed: Float
+)
+
+private data class CrackerSpark(
+    val angleRad: Float,
+    val speed: Float,
+    val color: Color,
+    val lengthFactor: Float,
+    val lifeSec: Float,
+    val hasCrackle: Boolean
+)
+
+private data class RealCrackerBurst(
+    val centerXFrac: Float,
+    val centerYFrac: Float,
+    val startDelaySec: Float,
+    val sparks: List<CrackerSpark>
+)
+
+@Composable
+private fun BigWinCelebrationOverlay(
+    winAmount: Long,
+    triggerId: Int,
+    onDismiss: () -> Unit
+) {
+    var elapsedSec by remember(triggerId) { mutableFloatStateOf(0f) }
+
+    val titleScale = remember(triggerId) { Animatable(0.25f) }
+    val counterProgress = remember(triggerId) { Animatable(0f) }
+
+    val coins = remember(triggerId) {
+        val rng = Random(triggerId * 7919 + winAmount.toInt())
+        List(44) { idx ->
+            val sideSpread = rng.nextFloat() * 2f - 1f
+            val fromCenter = idx < 30
+            FlyingGoldCoin(
+                startXFrac = if (fromCenter) 0.50f + sideSpread * 0.16f else rng.nextFloat(),
+                startYFrac = if (fromCenter) 0.62f + rng.nextFloat() * 0.12f else -0.08f - rng.nextFloat() * 0.25f,
+                vx = if (fromCenter) sideSpread * (340f + rng.nextFloat() * 340f) else (rng.nextFloat() - 0.5f) * 180f,
+                vy = if (fromCenter) -(560f + rng.nextFloat() * 520f) else (120f + rng.nextFloat() * 240f),
+                delaySec = if (fromCenter) rng.nextFloat() * 0.95f else 0.25f + rng.nextFloat() * 1.4f,
+                radiusDp = 13f + rng.nextFloat() * 10f,
+                spinSpeed = 5.5f + rng.nextFloat() * 6.5f,
+                spinPhase = rng.nextFloat() * (2f * PI.toFloat()),
+                tiltDeg = (rng.nextFloat() - 0.5f) * 55f,
+                tiltSpeed = (rng.nextFloat() - 0.5f) * 110f
+            )
+        }
+    }
+
+    val crackerBursts = remember(triggerId) {
+        val rng = Random(triggerId * 3571 + 42)
+        val paletteSets = listOf(
+            listOf(Color(0xFFFFF7D6), Color(0xFFFFD86B), Color(0xFFFFA938)),
+            listOf(Color(0xFFFFFFFF), Color(0xFFFFE599), Color(0xFFFF8A4C)),
+            listOf(Color(0xFFFFF4CC), Color(0xFFFFCC4D), Color(0xFFFFE8A3)),
+            listOf(Color(0xFFFFFFFF), Color(0xFFFFD166), Color(0xFFFFB5D8)),
+            listOf(Color(0xFFFFF8DC), Color(0xFFFFC93C), Color(0xFFFF7F3F))
+        )
+        val origins = listOf(
+            Triple(0.24f, 0.20f, 0.04f),
+            Triple(0.76f, 0.18f, 0.24f),
+            Triple(0.50f, 0.14f, 0.48f),
+            Triple(0.18f, 0.34f, 0.85f),
+            Triple(0.82f, 0.32f, 1.12f),
+            Triple(0.36f, 0.22f, 1.55f),
+            Triple(0.66f, 0.22f, 1.92f),
+            Triple(0.50f, 0.26f, 2.35f)
+        )
+        origins.mapIndexed { idx, (cx, cy, delayStart) ->
+            val colors = paletteSets[idx % paletteSets.size]
+            val sparkCount = 46
+            val sparks = List(sparkCount) { s ->
+                val baseAngle = (s.toFloat() / sparkCount) * (2f * PI.toFloat())
+                val jitterAngle = baseAngle + (rng.nextFloat() - 0.5f) * 0.14f
+                val isOuterRing = s % 3 != 0
+                RealCrackerBurstSpark(
+                    angleRad = jitterAngle,
+                    speed = if (isOuterRing) 190f + rng.nextFloat() * 195f else 90f + rng.nextFloat() * 115f,
+                    color = colors[rng.nextInt(colors.size)],
+                    lengthFactor = 0.055f + rng.nextFloat() * 0.045f,
+                    lifeSec = 0.82f + rng.nextFloat() * 0.48f,
+                    hasCrackle = rng.nextFloat() < 0.35f
+                )
+            }
+            RealCrackerBurst(cx, cy, delayStart, sparks)
+        }
+    }
+
+    LaunchedEffect(triggerId) {
+        launch {
+            titleScale.snapTo(0.25f)
+            titleScale.animateTo(
+                targetValue = 1.12f,
+                animationSpec = tween(durationMillis = 320, easing = FastOutSlowInEasing)
+            )
+            titleScale.animateTo(
+                targetValue = 1.0f,
+                animationSpec = tween(durationMillis = 160, easing = FastOutSlowInEasing)
+            )
+        }
+        launch {
+            counterProgress.snapTo(0f)
+            counterProgress.animateTo(
+                targetValue = 1f,
+                animationSpec = tween(durationMillis = 1_450, easing = FastOutSlowInEasing)
+            )
+        }
+        launch {
+            var startNanos = 0L
+            while (elapsedSec < 4.1f) {
+                withFrameNanos { frameNanos ->
+                    if (startNanos == 0L) startNanos = frameNanos
+                    elapsedSec = (frameNanos - startNanos) / 1_000_000_000f
+                }
+            }
+            onDismiss()
+        }
+    }
+
+    val displayedWin = (winAmount * counterProgress.value).roundToLong().coerceAtMost(winAmount)
+    val density = LocalDensity.current
+
+    Box(
+        modifier = Modifier
+            .fillMaxSize()
+            .background(Color.Black.copy(alpha = 0.34f))
+            .clickable(
+                interactionSource = remember { MutableInteractionSource() },
+                indication = null,
+                onClick = onDismiss
+            )
+            .zIndex(18f)
+    ) {
+        // Layer 1: Real Physics Firework / Cracker Bursts (behind BIG WIN text)
+        Canvas(modifier = Modifier.fillMaxSize()) {
+            val w = size.width
+            val h = size.height
+            val gravity = 260f
+
+            crackerBursts.forEach { burst ->
+                val t = elapsedSec - burst.startDelaySec
+                if (t < 0f || t > 1.55f) return@forEach
+
+                val origin = Offset(w * burst.centerXFrac, h * burst.centerYFrac)
+
+                // Initial hot flash core right as cracker pops
+                if (t < 0.14f) {
+                    val flashAlpha = (1f - t / 0.14f).coerceIn(0f, 1f)
+                    val flashR = (14.dp.toPx() + t * 220f)
+                    drawCircle(
+                        brush = Brush.radialGradient(
+                            colors = listOf(
+                                Color.White.copy(alpha = flashAlpha * 0.95f),
+                                Color(0xFFFFE58F).copy(alpha = flashAlpha * 0.55f),
+                                Color.Transparent
+                            ),
+                            center = origin,
+                            radius = flashR
+                        ),
+                        radius = flashR,
+                        center = origin
+                    )
+                }
+
+                // Expanding smoke/light halo
+                if (t < 0.45f) {
+                    val glowAlpha = ((1f - t / 0.45f) * 0.28f).coerceIn(0f, 0.28f)
+                    val glowR = 46.dp.toPx() + t * 140f
+                    drawCircle(
+                        brush = Brush.radialGradient(
+                            colors = listOf(
+                                Color(0xFFFFD873).copy(alpha = glowAlpha),
+                                Color.Transparent
+                            ),
+                            center = origin,
+                            radius = glowR
+                        ),
+                        radius = glowR,
+                        center = origin
+                    )
+                }
+
+                // Real ballistic spark streaks with air drag + gravity droop
+                burst.sparks.forEach { sp ->
+                    if (t > sp.lifeSec) return@forEach
+                    val norm = (t / sp.lifeSec).coerceIn(0f, 1f)
+                    val drag = 2.35f
+
+                    fun posAt(time: Float): Offset {
+                        val safeT = time.coerceAtLeast(0f)
+                        val distFactor = (1f - exp(-drag * safeT)) / drag
+                        val dx = cos(sp.angleRad) * sp.speed * distFactor * density.density * 0.52f
+                        val dy = (sin(sp.angleRad) * sp.speed * distFactor + 0.5f * gravity * safeT * safeT) *
+                            density.density * 0.52f
+                        return Offset(origin.x + dx, origin.y + dy)
+                    }
+
+                    val head = posAt(t)
+                    val tail = posAt(t - sp.lengthFactor)
+                    val flicker = if (sp.hasCrackle && norm > 0.58f) {
+                        if (((t * 36f).toInt() % 2) == 0) 1f else 0.18f
+                    } else {
+                        1f
+                    }
+                    val alpha = ((1f - norm * norm) * flicker).coerceIn(0f, 1f)
+                    if (alpha <= 0.02f) return@forEach
+
+                    // Outer glowing spark streak
+                    drawLine(
+                        brush = Brush.linearGradient(
+                            colors = listOf(
+                                Color.Transparent,
+                                sp.color.copy(alpha = alpha * 0.85f),
+                                Color.White.copy(alpha = alpha)
+                            ),
+                            start = tail,
+                            end = head
+                        ),
+                        start = tail,
+                        end = head,
+                        strokeWidth = (2.4f - norm * 1.3f).coerceAtLeast(0.8f).dp.toPx(),
+                        cap = StrokeCap.Round
+                    )
+
+                    // Bright white-hot tip point
+                    drawCircle(
+                        color = Color.White.copy(alpha = alpha),
+                        radius = (1.6f - norm * 0.8f).coerceAtLeast(0.6f).dp.toPx(),
+                        center = head
+                    )
+                }
+            }
+        }
+
+        // Layer 2: Bold 3D Metallic Gold "BIG WIN" Banner (matching reference screenshot)
+        Box(
+            modifier = Modifier
+                .align(Alignment.TopCenter)
+                .padding(top = 56.dp)
+                .fillMaxWidth()
+                .height(84.dp)
+                .scale(titleScale.value),
+            contentAlignment = Alignment.Center
+        ) {
+            Canvas(modifier = Modifier.fillMaxSize()) {
+                val w = size.width
+                val h = size.height
+                val text = "BIG WIN"
+                val textSizePx = (w * 0.165f).coerceIn(44.dp.toPx(), 68.dp.toPx())
+
+                val baseTypeface = Typeface.create(Typeface.DEFAULT, Typeface.BOLD)
+                val cx = w / 2f
+                val baselineY = h * 0.72f
+
+                // Outer golden radial glow behind BIG WIN
+                drawOval(
+                    brush = Brush.radialGradient(
+                        colors = listOf(
+                            Color(0x88FFD95A),
+                            Color(0x33FF9800),
+                            Color.Transparent
+                        ),
+                        center = Offset(cx, h * 0.50f),
+                        radius = w * 0.45f
+                    ),
+                    topLeft = Offset(w * 0.05f, 0f),
+                    size = Size(w * 0.90f, h)
+                )
+
+                val nativeCanvas = drawContext.canvas.nativeCanvas
+
+                // 1. Deep 3D Drop Shadow
+                val shadowPaint = Paint(Paint.ANTI_ALIAS_FLAG).apply {
+                    typeface = baseTypeface
+                    textSize = textSizePx
+                    textAlign = Paint.Align.CENTER
+                    letterSpacing = 0.04f
+                    style = Paint.Style.FILL_AND_STROKE
+                    strokeWidth = textSizePx * 0.22f
+                    strokeJoin = Paint.Join.ROUND
+                    color = android.graphics.Color.argb(190, 42, 16, 4)
+                }
+                nativeCanvas.drawText(text, cx, baselineY + 5.dp.toPx(), shadowPaint)
+
+                // 2. Thick Dark Bronze/Brown Outer Bevel Stroke
+                val outerStrokePaint = Paint(Paint.ANTI_ALIAS_FLAG).apply {
+                    typeface = baseTypeface
+                    textSize = textSizePx
+                    textAlign = Paint.Align.CENTER
+                    letterSpacing = 0.04f
+                    style = Paint.Style.STROKE
+                    strokeWidth = textSizePx * 0.18f
+                    strokeJoin = Paint.Join.ROUND
+                    strokeCap = Paint.Cap.ROUND
+                    color = android.graphics.Color.rgb(92, 42, 8)
+                }
+                nativeCanvas.drawText(text, cx, baselineY, outerStrokePaint)
+
+                // 3. Warm Amber Mid Rim Stroke
+                val midStrokePaint = Paint(Paint.ANTI_ALIAS_FLAG).apply {
+                    typeface = baseTypeface
+                    textSize = textSizePx
+                    textAlign = Paint.Align.CENTER
+                    letterSpacing = 0.04f
+                    style = Paint.Style.STROKE
+                    strokeWidth = textSizePx * 0.09f
+                    strokeJoin = Paint.Join.ROUND
+                    color = android.graphics.Color.rgb(212, 132, 18)
+                }
+                nativeCanvas.drawText(text, cx, baselineY, midStrokePaint)
+
+                // 4. Glossy Metallic Gold Fill Gradient
+                val fillPaint = Paint(Paint.ANTI_ALIAS_FLAG).apply {
+                    typeface = baseTypeface
+                    textSize = textSizePx
+                    textAlign = Paint.Align.CENTER
+                    letterSpacing = 0.04f
+                    style = Paint.Style.FILL
+                    shader = LinearGradient(
+                        0f,
+                        baselineY - textSizePx * 0.85f,
+                        0f,
+                        baselineY + textSizePx * 0.08f,
+                        intArrayOf(
+                            android.graphics.Color.rgb(255, 252, 220),
+                            android.graphics.Color.rgb(255, 224, 102),
+                            android.graphics.Color.rgb(255, 186, 36),
+                            android.graphics.Color.rgb(224, 134, 12),
+                            android.graphics.Color.rgb(255, 215, 86)
+                        ),
+                        floatArrayOf(0f, 0.28f, 0.56f, 0.80f, 1f),
+                        Shader.TileMode.CLAMP
+                    )
+                }
+                nativeCanvas.drawText(text, cx, baselineY, fillPaint)
+            }
+        }
+
+        // Layer 3: Flying / Tumbling Realistic 3D Metallic Golden "$" Coins
+        Canvas(modifier = Modifier.fillMaxSize()) {
+            val w = size.width
+            val h = size.height
+            val coinGravity = 1_120f
+
+            coins.forEach { coin ->
+                val t = elapsedSec - coin.delaySec
+                if (t < 0f) return@forEach
+
+                val px = w * coin.startXFrac + coin.vx * t * density.density * 0.36f
+                val py = h * coin.startYFrac + (coin.vy * t + 0.5f * coinGravity * t * t) * density.density * 0.36f
+
+                val radiusPx = coin.radiusDp.dp.toPx()
+                if (py > h + radiusPx * 2f || px < -radiusPx * 2f || px > w + radiusPx * 2f) {
+                    return@forEach
+                }
+
+                val flipScaleX = cos(coin.spinPhase + t * coin.spinSpeed).let { v ->
+                    if (abs(v) < 0.16f) if (v >= 0f) 0.16f else -0.16f else v
+                }
+                val rotDeg = coin.tiltDeg + t * coin.tiltSpeed
+
+                drawRealisticGoldDollarCoin(
+                    center = Offset(px, py),
+                    radius = radiusPx,
+                    flipScaleX = flipScaleX,
+                    rotationDeg = rotDeg
+                )
+            }
+        }
+
+        // Layer 4: Bottom Navy-Blue Gold-Framed Win Counter Banner (exact style as screenshot: Coin + 3,000)
+        Box(
+            modifier = Modifier
+                .align(Alignment.BottomCenter)
+                .padding(bottom = 78.dp)
+                .fillMaxWidth(0.72f)
+                .height(62.dp)
+                .shadow(elevation = 12.dp, shape = RoundedCornerShape(10.dp))
+                .zIndex(5f),
+            contentAlignment = Alignment.Center
+        ) {
+            Canvas(modifier = Modifier.fillMaxSize()) {
+                val w = size.width
+                val h = size.height
+                val outerCorner = CornerRadius(10.dp.toPx(), 10.dp.toPx())
+                val innerInset = 3.5.dp.toPx()
+                val innerCorner = CornerRadius(7.dp.toPx(), 7.dp.toPx())
+
+                // Outer thick metallic gold frame
+                drawRoundRect(
+                    brush = Brush.verticalGradient(
+                        0.00f to Color(0xFFFFF4B8),
+                        0.28f to Color(0xFFFFCA3A),
+                        0.60f to Color(0xFFC87F0E),
+                        0.85f to Color(0xFFFFD864),
+                        1.00f to Color(0xFF9E5A06)
+                    ),
+                    cornerRadius = outerCorner
+                )
+
+                // Dark royal-navy glossy inner plate
+                drawRoundRect(
+                    brush = Brush.verticalGradient(
+                        0.00f to Color(0xFF28558F),
+                        0.32f to Color(0xFF173666),
+                        0.72f to Color(0xFF0E2347),
+                        1.00f to Color(0xFF1A3A6E)
+                    ),
+                    topLeft = Offset(innerInset, innerInset),
+                    size = Size(w - innerInset * 2f, h - innerInset * 2f),
+                    cornerRadius = innerCorner
+                )
+
+                // Glossy top sheen reflection inside blue banner
+                drawRoundRect(
+                    brush = Brush.verticalGradient(
+                        listOf(Color.White.copy(alpha = 0.22f), Color.Transparent)
+                    ),
+                    topLeft = Offset(innerInset, innerInset),
+                    size = Size(w - innerInset * 2f, (h - innerInset * 2f) * 0.45f),
+                    cornerRadius = innerCorner
+                )
+
+                // Inner thin crisp gold hairline border
+                drawRoundRect(
+                    color = Color(0xAAFFE48A),
+                    topLeft = Offset(innerInset, innerInset),
+                    size = Size(w - innerInset * 2f, h - innerInset * 2f),
+                    cornerRadius = innerCorner,
+                    style = Stroke(width = 1.dp.toPx())
+                )
+            }
+
+            Row(
+                verticalAlignment = Alignment.CenterVertically,
+                horizontalArrangement = Arrangement.spacedBy(10.dp),
+                modifier = Modifier.padding(horizontal = 16.dp)
+            ) {
+                Canvas(modifier = Modifier.size(30.dp)) {
+                    drawRealisticGoldDollarCoin(
+                        center = Offset(size.width / 2f, size.height / 2f),
+                        radius = size.minDimension / 2f,
+                        flipScaleX = 1f,
+                        rotationDeg = 0f
+                    )
+                }
+
+                Text(
+                    text = formatWithCommas(displayedWin),
+                    style = TextStyle(
+                        color = Color(0xFFF7FAFF),
+                        fontSize = 31.sp,
+                        fontWeight = FontWeight.Black,
+                        letterSpacing = 1.2.sp,
+                        shadow = Shadow(
+                            color = Color(0xD9051228),
+                            offset = Offset(0f, 3f),
+                            blurRadius = 6f
+                        )
+                    ),
+                    maxLines = 1
+                )
+            }
+        }
+    }
+}
+
+private fun RealCrackerBurstSpark(
+    angleRad: Float,
+    speed: Float,
+    color: Color,
+    lengthFactor: Float,
+    lifeSec: Float,
+    hasCrackle: Boolean
+): CrackerSpark = CrackerSpark(angleRad, speed, color, lengthFactor, lifeSec, hasCrackle)
+
+private fun DrawScope.drawRealisticGoldDollarCoin(
+    center: Offset,
+    radius: Float,
+    flipScaleX: Float,
+    rotationDeg: Float
+) {
+    withTransform({
+        translate(left = center.x, top = center.y)
+        rotate(degrees = rotationDeg, pivot = Offset.Zero)
+    }) {
+        val absFlip = abs(flipScaleX).coerceIn(0.16f, 1f)
+        val thicknessPx = (1f - absFlip) * radius * 0.34f + radius * 0.08f
+        val edgeShiftX = if (flipScaleX >= 0f) -thicknessPx else thicknessPx
+
+        // 1. 3D Coin Metallic Edge Thickness
+        withTransform({
+            translate(left = edgeShiftX, top = 0f)
+            scale(scaleX = absFlip, scaleY = 1f, pivot = Offset.Zero)
+        }) {
+            drawCircle(
+                brush = Brush.verticalGradient(
+                    colors = listOf(Color(0xFFB56E04), Color(0xFF7A4400), Color(0xFFD18A0E)),
+                    startY = -radius,
+                    endY = radius
+                ),
+                radius = radius,
+                center = Offset.Zero
+            )
+        }
+
+        // 2. Coin Face with Metallic Gold Radial Gradient + Rim + Embossed "$"
+        withTransform({
+            scale(scaleX = absFlip, scaleY = 1f, pivot = Offset.Zero)
+        }) {
+            // Outer beveled gold disc
+            drawCircle(
+                brush = Brush.linearGradient(
+                    colors = listOf(
+                        Color(0xFFFFF8C2),
+                        Color(0xFFFFD43B),
+                        Color(0xFFD68908),
+                        Color(0xFFFFE46B)
+                    ),
+                    start = Offset(-radius, -radius),
+                    end = Offset(radius, radius)
+                ),
+                radius = radius,
+                center = Offset.Zero
+            )
+
+            // Recessed inner gold face
+            drawCircle(
+                brush = Brush.radialGradient(
+                    colors = listOf(
+                        Color(0xFFFFF3A8),
+                        Color(0xFFFFC929),
+                        Color(0xFFCC7C06)
+                    ),
+                    center = Offset(-radius * 0.25f, -radius * 0.25f),
+                    radius = radius * 1.25f
+                ),
+                radius = radius * 0.80f,
+                center = Offset.Zero
+            )
+
+            // Inner metallic rim groove
+            drawCircle(
+                color = Color(0xAA8F4F00),
+                radius = radius * 0.80f,
+                center = Offset.Zero,
+                style = Stroke(width = radius * 0.09f)
+            )
+            drawCircle(
+                color = Color(0x99FFF7C4),
+                radius = radius * 0.87f,
+                center = Offset.Zero,
+                style = Stroke(width = radius * 0.05f)
+            )
+
+            // Glossy diagonal specular highlight
+            drawOval(
+                brush = Brush.verticalGradient(
+                    colors = listOf(Color.White.copy(alpha = 0.45f), Color.Transparent),
+                    startY = -radius * 0.72f,
+                    endY = -radius * 0.05f
+                ),
+                topLeft = Offset(-radius * 0.52f, -radius * 0.70f),
+                size = Size(radius * 1.04f, radius * 0.56f)
+            )
+
+            // Embossed "$" symbol (dark shadow + bright gold stroke)
+            val sPath = Path().apply {
+                moveTo(radius * 0.26f, -radius * 0.25f)
+                cubicTo(
+                    radius * 0.22f, -radius * 0.42f,
+                    -radius * 0.26f, -radius * 0.42f,
+                    -radius * 0.26f, -radius * 0.16f
+                )
+                cubicTo(
+                    -radius * 0.26f, radius * 0.04f,
+                    radius * 0.28f, -radius * 0.02f,
+                    radius * 0.28f, radius * 0.18f
+                )
+                cubicTo(
+                    radius * 0.28f, radius * 0.42f,
+                    -radius * 0.24f, radius * 0.44f,
+                    -radius * 0.28f, radius * 0.24f
+                )
+            }
+            val dollarStroke = Stroke(
+                width = radius * 0.15f,
+                cap = StrokeCap.Round,
+                join = StrokeJoin.Round
+            )
+
+            // Shadow pass for 3D emboss
+            withTransform({ translate(left = radius * 0.04f, top = radius * 0.05f) }) {
+                drawLine(
+                    color = Color(0xB3824300),
+                    start = Offset(0f, -radius * 0.50f),
+                    end = Offset(0f, radius * 0.50f),
+                    strokeWidth = radius * 0.13f,
+                    cap = StrokeCap.Round
+                )
+                drawPath(path = sPath, color = Color(0xB3824300), style = dollarStroke)
+            }
+
+            // Bright gold highlight pass
+            drawLine(
+                color = Color(0xFFFFF5B8),
+                start = Offset(0f, -radius * 0.50f),
+                end = Offset(0f, radius * 0.50f),
+                strokeWidth = radius * 0.11f,
+                cap = StrokeCap.Round
+            )
+            drawPath(path = sPath, color = Color(0xFFFFF5B8), style = dollarStroke)
+        }
+    }
+}
+
 @Composable
 private fun SlotMachineStage(
     reels: List<List<SlotSymbol>>,
@@ -789,7 +1696,7 @@ private fun SlotMachineStage(
         contentAlignment = Alignment.BottomCenter
     ) {
         val frameWidth = maxWidth
-        // Exact original image height based on natural aspect ratio (no squishing; overflows top of 55VH sheet cleanly without cropping)
+        // Exact original image height based on natural aspect ratio (no squishing; overflows top cleanly without cropping)
         val frameHeight = frameWidth / imageAspectRatio
 
         Box(
