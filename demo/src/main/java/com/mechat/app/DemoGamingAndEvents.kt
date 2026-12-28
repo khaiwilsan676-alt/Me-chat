@@ -28,6 +28,7 @@ import androidx.compose.foundation.layout.offset
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.width
+import androidx.compose.foundation.layout.wrapContentHeight
 import androidx.compose.foundation.lazy.LazyColumn
 import androidx.compose.foundation.lazy.items
 import androidx.compose.foundation.rememberScrollState
@@ -115,6 +116,9 @@ private const val BALANCE_CARD_URL = "${GITHUB_RAW_BASE}public/IMG_20261228_1414
 private const val BET_CARD_URL = "${GITHUB_RAW_BASE}public/IMG_20261228_141522.png"
 private const val AUTO_CARD_URL = "${GITHUB_RAW_BASE}public/IMG_20261228_141544.png"
 
+private const val BALANCE_COIN_ICON_URL =
+    "https://raw.githubusercontent.com/khaiwilsan676-alt/Khai-dev/main/public/file_00000000e56882119c217d508b6733dc.png"
+
 private val ALL_GAME_ASSETS = listOf(
     GRAND_JACKPOT_LOGO_URL,
     GRAND_JACKPOT_BG_URL,
@@ -130,7 +134,8 @@ private val ALL_GAME_ASSETS = listOf(
     SPIN_BUTTON_URL,
     BALANCE_CARD_URL,
     BET_CARD_URL,
-    AUTO_CARD_URL
+    AUTO_CARD_URL,
+    BALANCE_COIN_ICON_URL
 )
 
 private val IpBgTop = Color(0xFF030812)
@@ -222,7 +227,6 @@ fun DemoGamingAndEventsPage(onBack: () -> Unit = {}) {
     var isMuted by remember { mutableStateOf(false) }
 
     val menuSheetState = rememberModalBottomSheetState(skipPartiallyExpanded = true)
-    val gameSheetState = rememberModalBottomSheetState(skipPartiallyExpanded = true)
 
     LaunchedEffect(showGameSheet) {
         if (showGameSheet) {
@@ -241,7 +245,7 @@ fun DemoGamingAndEventsPage(onBack: () -> Unit = {}) {
 
     BoxWithConstraints(modifier = Modifier.fillMaxSize()) {
         val menuSheetHeight = maxHeight * 0.20f
-        val gameSheetHeight = maxHeight * 0.60f
+        val gameSheetHeight = maxHeight * 0.55f
 
         InternetProtocolBackground(modifier = Modifier.fillMaxSize())
 
@@ -312,36 +316,55 @@ fun DemoGamingAndEventsPage(onBack: () -> Unit = {}) {
             }
         }
 
-        // 60VH Bottom Sheet (Grand Jackpot Loading + Main Slot Game)
+        // 55VH Fixed Non-Draggable Game Overlay (cannot be dragged down by hand, allows frame overflow without crop)
         if (showGameSheet) {
-            ModalBottomSheet(
-                onDismissRequest = { showGameSheet = false },
-                sheetState = gameSheetState,
-                containerColor = Color(0xFF1A0508),
-                shape = RoundedCornerShape(topStart = 22.dp, topEnd = 22.dp),
-                dragHandle = null
+            Box(
+                modifier = Modifier
+                    .fillMaxSize()
+                    .zIndex(20f)
             ) {
+                // Scrim behind the 55VH sheet (blocks accidental clicks/drags)
                 Box(
                     modifier = Modifier
+                        .fillMaxSize()
+                        .background(Color.Black.copy(alpha = 0.38f))
+                        .clickable(
+                            interactionSource = remember { MutableInteractionSource() },
+                            indication = null,
+                            onClick = {}
+                        )
+                )
+
+                // 55VH Container anchored at bottom (NO clipping on parent so slot frame is never cropped)
+                Box(
+                    modifier = Modifier
+                        .align(Alignment.BottomCenter)
                         .fillMaxWidth()
                         .height(gameSheetHeight)
-                        .clip(RoundedCornerShape(topStart = 22.dp, topEnd = 22.dp))
-                        .background(Color(0xFF1A0508))
                 ) {
-                    RemoteImage(
-                        url = GRAND_JACKPOT_BG_URL,
-                        contentDescription = "Grand Jackpot Theme",
-                        modifier = Modifier.fillMaxSize(),
-                        contentScale = ContentScale.Crop
-                    )
-
-                    // Dimmed background theme overlay
+                    // Clipped rounded background layer ONLY
                     Box(
                         modifier = Modifier
-                            .fillMaxSize()
-                            .background(Color.Black.copy(alpha = 0.45f))
-                    )
+                            .matchParentSize()
+                            .clip(RoundedCornerShape(topStart = 22.dp, topEnd = 22.dp))
+                            .background(Color(0xFF1A0508))
+                    ) {
+                        RemoteImage(
+                            url = GRAND_JACKPOT_BG_URL,
+                            contentDescription = "Grand Jackpot Theme",
+                            modifier = Modifier.fillMaxSize(),
+                            contentScale = ContentScale.Crop
+                        )
 
+                        // Dimmed background theme overlay
+                        Box(
+                            modifier = Modifier
+                                .fillMaxSize()
+                                .background(Color.Black.copy(alpha = 0.45f))
+                        )
+                    }
+
+                    // Unclipped content layer (slot machine frame can extend past 55VH top without cropping)
                     if (isGameLoading) {
                         Column(
                             modifier = Modifier.align(Alignment.Center),
@@ -552,7 +575,7 @@ private fun GrandJackpotMainGame(
                 .padding(horizontal = 6.dp, vertical = 4.dp),
             horizontalAlignment = Alignment.CenterHorizontally
         ) {
-            // 1. Slot Machine Frame + Cream Reels + Grand Jackpot Counter (all moved up together as one unit)
+            // 1. Slot Machine Frame + Cream Reels + Grand Jackpot Counter (moved slightly down; never cropped if overflowing top)
             SlotMachineStage(
                 reels = reels,
                 columnStrips = columnStrips,
@@ -565,33 +588,34 @@ private fun GrandJackpotMainGame(
                     .fillMaxWidth()
                     .weight(1f)
                     .padding(horizontal = 4.dp)
-                    .offset(y = (-8).dp)
+                    .offset(y = 4.dp)
                     .zIndex(2f)
             )
 
-            // 2. Middle Row: HISTORY | SPIN AGAIN (8dp up) | RANKING
+            // 2. Middle Row: HISTORY (left corner) | SPIN AGAIN (slightly bigger, 8dp up) | RANKING (right corner)
             Row(
                 modifier = Modifier
                     .fillMaxWidth()
-                    .height(54.dp)
-                    .padding(horizontal = 6.dp)
+                    .height(58.dp)
+                    .padding(horizontal = 0.dp)
                     .zIndex(1f),
                 verticalAlignment = Alignment.CenterVertically,
-                horizontalArrangement = Arrangement.spacedBy(6.dp)
+                horizontalArrangement = Arrangement.spacedBy(2.dp)
             ) {
                 Box(
                     modifier = Modifier
-                        .weight(0.24f)
+                        .weight(0.20f)
                         .fillMaxHeight()
+                        .offset(x = (-3).dp)
                         .clickable { activePopup = GamePopup.HISTORY },
-                    contentAlignment = Alignment.Center
+                    contentAlignment = Alignment.CenterStart
                 ) {
                     RemoteImage(
                         url = HISTORY_CARD_URL,
                         contentDescription = "History",
                         modifier = Modifier
                             .fillMaxSize()
-                            .padding(horizontal = 6.dp, vertical = 9.dp),
+                            .padding(start = 0.dp, end = 6.dp, top = 10.dp, bottom = 10.dp),
                         contentScale = ContentScale.Fit,
                         placeholderColor = Color.Transparent
                     )
@@ -599,7 +623,7 @@ private fun GrandJackpotMainGame(
 
                 Box(
                     modifier = Modifier
-                        .weight(0.52f)
+                        .weight(0.60f)
                         .fillMaxHeight()
                         .offset(y = (-8).dp)
                         .clickable(
@@ -611,7 +635,9 @@ private fun GrandJackpotMainGame(
                     RemoteImage(
                         url = SPIN_AGAIN_BANNER_URL,
                         contentDescription = "Spin Again",
-                        modifier = Modifier.fillMaxSize(),
+                        modifier = Modifier
+                            .fillMaxSize()
+                            .scale(1.08f),
                         contentScale = ContentScale.FillBounds,
                         placeholderColor = Color.Transparent
                     )
@@ -619,17 +645,18 @@ private fun GrandJackpotMainGame(
 
                 Box(
                     modifier = Modifier
-                        .weight(0.24f)
+                        .weight(0.20f)
                         .fillMaxHeight()
+                        .offset(x = 3.dp)
                         .clickable { activePopup = GamePopup.RANKING },
-                    contentAlignment = Alignment.Center
+                    contentAlignment = Alignment.CenterEnd
                 ) {
                     RemoteImage(
                         url = RANKING_CARD_URL,
                         contentDescription = "Ranking",
                         modifier = Modifier
                             .fillMaxSize()
-                            .padding(horizontal = 6.dp, vertical = 9.dp),
+                            .padding(start = 6.dp, end = 0.dp, top = 10.dp, bottom = 10.dp),
                         contentScale = ContentScale.Fit,
                         placeholderColor = Color.Transparent
                     )
@@ -747,12 +774,17 @@ private fun SlotMachineStage(
 ) {
     BoxWithConstraints(
         modifier = modifier,
-        contentAlignment = Alignment.Center
+        contentAlignment = Alignment.BottomCenter
     ) {
         val frameWidth = maxWidth
-        val frameHeight = maxHeight
+        // Keep full comfortable frame height; if taller than 55VH available space, overflows upwards without cropping
+        val frameHeight = maxHeight.coerceAtLeast(295.dp)
 
-        Box(modifier = Modifier.size(frameWidth, frameHeight)) {
+        Box(
+            modifier = Modifier
+                .wrapContentHeight(align = Alignment.Bottom, unbounded = true)
+                .size(frameWidth, frameHeight)
+        ) {
             val reelLeftPad = frameWidth * 0.088f
             val reelRightPad = frameWidth * 0.088f
             val reelTopPad = frameHeight * 0.252f
@@ -1178,7 +1210,7 @@ private fun BottomControlDock(
             horizontalArrangement = Arrangement.spacedBy(5.dp),
             verticalAlignment = Alignment.CenterVertically
         ) {
-            // 1. BALANCE Card
+            // 1. BALANCE Card (with custom user coin image icon)
             Box(
                 modifier = Modifier
                     .weight(1.12f)
@@ -1210,7 +1242,13 @@ private fun BottomControlDock(
                         verticalAlignment = Alignment.CenterVertically,
                         horizontalArrangement = Arrangement.spacedBy(4.dp)
                     ) {
-                        GoldCoinMiniIcon(size = 16.dp)
+                        RemoteImage(
+                            url = BALANCE_COIN_ICON_URL,
+                            contentDescription = "Coins Icon",
+                            modifier = Modifier.size(18.dp),
+                            contentScale = ContentScale.Fit,
+                            placeholderColor = Color.Transparent
+                        )
                         Text(
                             text = formatCompactBalance(balance),
                             color = Color(0xFFFFF5DC),
@@ -1428,29 +1466,6 @@ private fun BetCircleButton(
     }
 }
 
-@Composable
-private fun GoldCoinMiniIcon(size: Dp) {
-    Canvas(modifier = Modifier.size(size)) {
-        val r = this.size.minDimension / 2f
-        val c = Offset(r, r)
-        drawCircle(
-            brush = Brush.radialGradient(
-                colors = listOf(Color(0xFFFFF6B3), Color(0xFFFFBE2E), Color(0xFFB36B00)),
-                center = Offset(r * 0.7f, r * 0.7f),
-                radius = r * 1.2f
-            ),
-            radius = r,
-            center = c
-        )
-        drawCircle(
-            color = Color(0xFF8C4F00),
-            radius = r * 0.72f,
-            center = c,
-            style = Stroke(width = r * 0.14f)
-        )
-    }
-}
-
 // Exact RULES Modal matching reference screenshots (Payouts & Paylines tabs)
 @Composable
 private fun RulesModalOverlay(onDismiss: () -> Unit) {
@@ -1459,13 +1474,13 @@ private fun RulesModalOverlay(onDismiss: () -> Unit) {
     Box(
         modifier = Modifier
             .fillMaxSize()
-            .background(Color.Black.copy(alpha = 0.76f))
+            .background(Color.Black.copy(alpha = 0.78f))
             .clickable(
                 interactionSource = remember { MutableInteractionSource() },
                 indication = null,
                 onClick = onDismiss
             )
-            .padding(horizontal = 16.dp, vertical = 14.dp)
+            .padding(horizontal = 14.dp, vertical = 12.dp)
             .zIndex(25f),
         contentAlignment = Alignment.Center
     ) {
@@ -1478,30 +1493,42 @@ private fun RulesModalOverlay(onDismiss: () -> Unit) {
                     onClick = {}
                 )
         ) {
-            // Card Background + Gold Frame + Bottom Center Diamond Accent
+            val headerHeightDp = 52.dp
+
+            // Card Background + Gold Frame + Corner Glow Flares + Bottom Center Glowing Diamond
             Canvas(modifier = Modifier.fillMaxSize()) {
                 val w = size.width
                 val h = size.height
                 val radius = 18.dp.toPx()
+                val headerY = headerHeightDp.toPx()
 
                 // Deep wine-maroon card body
                 drawRoundRect(
                     brush = Brush.verticalGradient(
                         0.00f to Color(0xFF33060F),
-                        0.28f to Color(0xFF210309),
-                        1.00f to Color(0xFF150105)
+                        0.26f to Color(0xFF1F0309),
+                        1.00f to Color(0xFF130105)
                     ),
                     cornerRadius = CornerRadius(radius, radius)
+                )
+
+                // Soft outer golden aura around card
+                drawRoundRect(
+                    color = Color(0x30FFD27D),
+                    topLeft = Offset(0.5.dp.toPx(), 0.5.dp.toPx()),
+                    size = Size(w - 1.dp.toPx(), h - 1.dp.toPx()),
+                    cornerRadius = CornerRadius(radius, radius),
+                    style = Stroke(width = 3.dp.toPx())
                 )
 
                 // Outer golden metallic border
                 drawRoundRect(
                     brush = Brush.verticalGradient(
-                        0.00f to Color(0xFFFFE19C),
-                        0.16f to Color(0xFFD59B4E),
-                        0.50f to Color(0xFFA36E33),
-                        0.85f to Color(0xFFDAA457),
-                        1.00f to Color(0xFFFFE19C)
+                        0.00f to Color(0xFFFFE5A6),
+                        0.15f to Color(0xFFDAA052),
+                        0.50f to Color(0xFFA87136),
+                        0.86f to Color(0xFFDFA85B),
+                        1.00f to Color(0xFFFFE5A6)
                     ),
                     topLeft = Offset(1.dp.toPx(), 1.dp.toPx()),
                     size = Size(w - 2.dp.toPx(), h - 2.dp.toPx()),
@@ -1509,10 +1536,33 @@ private fun RulesModalOverlay(onDismiss: () -> Unit) {
                     style = Stroke(width = 1.5.dp.toPx())
                 )
 
-                // Small glowing golden diamond on bottom center border
+                // Left & Right golden corner sparkle flares at header divider junctions
+                val flareRadius = 11.dp.toPx()
+                listOf(Offset(2.dp.toPx(), headerY), Offset(w - 2.dp.toPx(), headerY)).forEach { pt ->
+                    drawCircle(
+                        brush = Brush.radialGradient(
+                            colors = listOf(Color(0xE6FFF4CA), Color(0x66FFBE55), Color.Transparent),
+                            center = pt,
+                            radius = flareRadius
+                        ),
+                        radius = flareRadius,
+                        center = pt
+                    )
+                }
+
+                // Bottom center glowing golden diamond + tiny flanking dots
                 val cx = w / 2f
-                val cy = h - 1.dp.toPx()
-                val d = 4.dp.toPx()
+                val cy = h - 1.2.dp.toPx()
+                drawCircle(
+                    brush = Brush.radialGradient(
+                        colors = listOf(Color(0xB3FFE9A8), Color.Transparent),
+                        center = Offset(cx, cy),
+                        radius = 12.dp.toPx()
+                    ),
+                    radius = 12.dp.toPx(),
+                    center = Offset(cx, cy)
+                )
+                val d = 4.2.dp.toPx()
                 val diamond = Path().apply {
                     moveTo(cx, cy - d)
                     lineTo(cx + d, cy)
@@ -1520,7 +1570,17 @@ private fun RulesModalOverlay(onDismiss: () -> Unit) {
                     lineTo(cx - d, cy)
                     close()
                 }
-                drawPath(path = diamond, color = Color(0xFFFFE5A5))
+                drawPath(path = diamond, color = Color(0xFFFFF0BE))
+                drawCircle(
+                    color = Color(0xFFFFE29A),
+                    radius = 1.5.dp.toPx(),
+                    center = Offset(cx - 10.dp.toPx(), cy)
+                )
+                drawCircle(
+                    color = Color(0xFFFFE29A),
+                    radius = 1.5.dp.toPx(),
+                    center = Offset(cx + 10.dp.toPx(), cy)
+                )
             }
 
             Column(
@@ -1533,43 +1593,43 @@ private fun RulesModalOverlay(onDismiss: () -> Unit) {
                 Box(
                     modifier = Modifier
                         .fillMaxWidth()
-                        .height(50.dp)
+                        .height(headerHeightDp)
                         .background(
                             Brush.verticalGradient(
-                                listOf(Color(0xFF6B111C), Color(0xFF3D060E))
+                                listOf(Color(0xFF70121D), Color(0xFF3E060E))
                             )
                         )
                         .padding(horizontal = 14.dp)
                 ) {
                     Text(
                         text = "RULES",
-                        color = Color(0xFFFFF1D0),
-                        fontSize = 18.sp,
+                        color = Color(0xFFFFF2D2),
+                        fontSize = 19.sp,
                         fontWeight = FontWeight.ExtraBold,
-                        letterSpacing = 1.4.sp,
+                        letterSpacing = 1.6.sp,
                         modifier = Modifier.align(Alignment.Center)
                     )
 
                     Box(
                         modifier = Modifier
                             .align(Alignment.CenterEnd)
-                            .size(30.dp)
+                            .size(32.dp)
                             .clip(CircleShape)
-                            .background(Color(0xFF28060B))
-                            .border(1.dp, Color(0xFFD7A55B), CircleShape)
+                            .background(Color(0xFF26050A))
+                            .border(1.2.dp, Color(0xFFE3B66A), CircleShape)
                             .clickable(onClick = onDismiss),
                         contentAlignment = Alignment.Center
                     ) {
                         Canvas(modifier = Modifier.size(12.dp)) {
                             drawLine(
-                                color = Color(0xFFFFF4DC),
+                                color = Color(0xFFFFF5DF),
                                 start = Offset(1f, 1f),
                                 end = Offset(size.width - 1f, size.height - 1f),
                                 strokeWidth = 2.dp.toPx(),
                                 cap = StrokeCap.Round
                             )
                             drawLine(
-                                color = Color(0xFFFFF4DC),
+                                color = Color(0xFFFFF5DF),
                                 start = Offset(size.width - 1f, 1f),
                                 end = Offset(1f, size.height - 1f),
                                 strokeWidth = 2.dp.toPx(),
@@ -1583,15 +1643,15 @@ private fun RulesModalOverlay(onDismiss: () -> Unit) {
                 Box(
                     modifier = Modifier
                         .fillMaxWidth()
-                        .height(1.5.dp)
+                        .height(1.8.dp)
                         .background(
                             Brush.horizontalGradient(
                                 listOf(
-                                    Color(0xFFFFE8AD),
-                                    Color(0xFFD19242),
-                                    Color(0xFFFFF0C2),
-                                    Color(0xFFD19242),
-                                    Color(0xFFFFE8AD)
+                                    Color(0xFFFFF0BF),
+                                    Color(0xFFD89B49),
+                                    Color(0xFFFFF4CC),
+                                    Color(0xFFD89B49),
+                                    Color(0xFFFFF0BF)
                                 )
                             )
                         )
@@ -1606,8 +1666,8 @@ private fun RulesModalOverlay(onDismiss: () -> Unit) {
                 ) {
                     Text(
                         text = "Five lines. One bet. Every spin.",
-                        color = Color(0xFFCBB8B6),
-                        fontSize = 12.5.sp,
+                        color = Color(0xFFCBB6B8),
+                        fontSize = 13.sp,
                         fontWeight = FontWeight.Normal,
                         textAlign = TextAlign.Center
                     )
@@ -1618,10 +1678,10 @@ private fun RulesModalOverlay(onDismiss: () -> Unit) {
                     Row(
                         modifier = Modifier
                             .fillMaxWidth()
-                            .height(38.dp)
+                            .height(40.dp)
                             .clip(RoundedCornerShape(10.dp))
-                            .background(Color(0xFF170308))
-                            .border(1.dp, Color(0xFF5A2A34), RoundedCornerShape(10.dp))
+                            .background(Color(0xFF140207))
+                            .border(1.dp, Color(0xFF5D2D38), RoundedCornerShape(10.dp))
                             .padding(3.dp)
                     ) {
                         RulesSegmentTab(
@@ -1673,10 +1733,10 @@ private fun RulesSegmentTab(
                     Modifier
                         .background(
                             Brush.verticalGradient(
-                                listOf(Color(0xFF5A2C38), Color(0xFF421C27))
+                                listOf(Color(0xFF542834), Color(0xFF401B26))
                             )
                         )
-                        .border(1.dp, Color(0xFF8C5B63), RoundedCornerShape(8.dp))
+                        .border(1.dp, Color(0xFF8C5B66), RoundedCornerShape(8.dp))
                 } else {
                     Modifier
                 }
@@ -1686,8 +1746,8 @@ private fun RulesSegmentTab(
     ) {
         Text(
             text = title,
-            color = if (selected) Color(0xFFFFF4E0) else Color(0xFFCBB6B4),
-            fontSize = 13.5.sp,
+            color = if (selected) Color(0xFFFFF5E2) else Color(0xFFD4BEBC),
+            fontSize = 14.sp,
             fontWeight = FontWeight.Bold
         )
     }
@@ -1716,16 +1776,16 @@ private fun RulesPayoutsContent() {
         ) {
             Text(
                 text = "MATCH 3 ON ANY LINE",
-                color = Color(0xFFB59E9C),
-                fontSize = 11.sp,
-                fontWeight = FontWeight.SemiBold,
+                color = Color(0xFFB89EA0),
+                fontSize = 11.5.sp,
+                fontWeight = FontWeight.Medium,
                 letterSpacing = 0.5.sp
             )
             Text(
                 text = "PAYS",
-                color = Color(0xFFB59E9C),
-                fontSize = 11.sp,
-                fontWeight = FontWeight.SemiBold,
+                color = Color(0xFFB89EA0),
+                fontSize = 11.5.sp,
+                fontWeight = FontWeight.Medium,
                 letterSpacing = 0.5.sp
             )
         }
@@ -1734,39 +1794,39 @@ private fun RulesPayoutsContent() {
             Row(
                 modifier = Modifier
                     .fillMaxWidth()
-                    .padding(vertical = 8.dp),
+                    .padding(vertical = 9.dp),
                 verticalAlignment = Alignment.CenterVertically
             ) {
                 Row(
-                    horizontalArrangement = Arrangement.spacedBy(4.dp),
+                    horizontalArrangement = Arrangement.spacedBy(5.dp),
                     verticalAlignment = Alignment.CenterVertically,
-                    modifier = Modifier.width(88.dp)
+                    modifier = Modifier.width(96.dp)
                 ) {
                     repeat(3) {
                         RemoteImage(
                             url = symbol.url,
                             contentDescription = symbol.label,
-                            modifier = Modifier.size(25.dp),
+                            modifier = Modifier.size(27.dp),
                             contentScale = ContentScale.Fit,
                             placeholderColor = Color.Transparent
                         )
                     }
                 }
 
-                Spacer(modifier = Modifier.width(8.dp))
+                Spacer(modifier = Modifier.width(10.dp))
 
                 Text(
                     text = symbol.label,
-                    color = Color(0xFFEBDED9),
-                    fontSize = 14.sp,
+                    color = Color(0xFFEEE0DC),
+                    fontSize = 15.sp,
                     fontWeight = FontWeight.Normal,
                     modifier = Modifier.weight(1f)
                 )
 
                 Text(
                     text = symbol.payLabel,
-                    color = Color(0xFFFFF2D6),
-                    fontSize = 17.sp,
+                    color = Color(0xFFFFF3D8),
+                    fontSize = 18.5.sp,
                     fontWeight = FontWeight.ExtraBold
                 )
             }
@@ -1801,8 +1861,8 @@ private fun RulesPaylinesContent() {
     ) {
         Text(
             text = "ALL FIVE LINES ARE ALWAYS ACTIVE",
-            color = Color(0xFFFFE8BE),
-            fontSize = 11.5.sp,
+            color = Color(0xFFFFEFCA),
+            fontSize = 12.sp,
             fontWeight = FontWeight.Bold,
             letterSpacing = 0.6.sp,
             textAlign = TextAlign.Center,
@@ -1824,7 +1884,7 @@ private fun RulesPaylinesContent() {
         }
 
         // Numbered Rules List
-        Column(verticalArrangement = Arrangement.spacedBy(10.dp)) {
+        Column(verticalArrangement = Arrangement.spacedBy(11.dp)) {
             RuleNumberedRow(
                 number = "1.",
                 text = "Match three identical symbols on a line."
@@ -1848,36 +1908,36 @@ private fun RulesPaylinesContent() {
             modifier = Modifier
                 .fillMaxWidth()
                 .clip(RoundedCornerShape(10.dp))
-                .background(Color(0xFF280910))
-                .border(1.dp, Color(0xFF9C7648), RoundedCornerShape(10.dp))
-                .padding(horizontal = 12.dp, vertical = 10.dp),
-            verticalArrangement = Arrangement.spacedBy(5.dp)
+                .background(Color(0xFF25060E))
+                .border(1.dp, Color(0xFFA47C4C), RoundedCornerShape(10.dp))
+                .padding(horizontal = 14.dp, vertical = 12.dp),
+            verticalArrangement = Arrangement.spacedBy(6.dp)
         ) {
             Text(
                 text = "EXAMPLE · TOTAL BET 100",
-                color = Color(0xFFDAB685),
-                fontSize = 11.sp,
+                color = Color(0xFFD6B486),
+                fontSize = 11.5.sp,
                 fontWeight = FontWeight.Bold,
-                letterSpacing = 0.5.sp
+                letterSpacing = 0.6.sp
             )
             Text(
                 text = "Bell 40 + Cherries 80 = WIN 120",
-                color = Color(0xFFFFF2D6),
-                fontSize = 13.5.sp,
+                color = Color(0xFFFFF3D9),
+                fontSize = 14.5.sp,
                 fontWeight = FontWeight.ExtraBold
             )
             Text(
                 text = "Only 100 coins are charged.",
-                color = Color(0xFFCBB6B3),
-                fontSize = 12.sp
+                color = Color(0xFFD2BCBA),
+                fontSize = 13.sp
             )
         }
 
         Text(
             text = "Grand is triggered only by three Red 7s on a payline.",
-            color = Color(0xFFE6D6D2),
-            fontSize = 13.sp,
-            lineHeight = 18.sp
+            color = Color(0xFFEAE0DC),
+            fontSize = 14.sp,
+            lineHeight = 20.sp
         )
 
         Spacer(modifier = Modifier.height(6.dp))
@@ -1900,9 +1960,9 @@ private fun PaylineMiniGrid(
     Column(
         modifier = modifier.padding(horizontal = 2.dp),
         horizontalAlignment = Alignment.CenterHorizontally,
-        verticalArrangement = Arrangement.spacedBy(5.dp)
+        verticalArrangement = Arrangement.spacedBy(6.dp)
     ) {
-        Canvas(modifier = Modifier.size(48.dp)) {
+        Canvas(modifier = Modifier.size(50.dp)) {
             val gap = 3.dp.toPx()
             val cellSize = (size.width - gap * 2f) / 3f
             val corner = CornerRadius(3.dp.toPx(), 3.dp.toPx())
@@ -1927,7 +1987,7 @@ private fun PaylineMiniGrid(
                             cornerRadius = corner
                         )
                         drawRoundRect(
-                            color = Color(0xFFECC171),
+                            color = Color(0xFFF2CA7A),
                             topLeft = Offset(left, top),
                             size = Size(cellSize, cellSize),
                             cornerRadius = corner,
@@ -1935,7 +1995,7 @@ private fun PaylineMiniGrid(
                         )
                     } else {
                         drawRoundRect(
-                            color = Color(0xFF5A373D),
+                            color = Color(0xFF6D464C),
                             topLeft = Offset(left, top),
                             size = Size(cellSize, cellSize),
                             cornerRadius = corner,
@@ -1954,18 +2014,25 @@ private fun PaylineMiniGrid(
             }
 
             drawLine(
-                color = Color(0xFFFFE59E),
+                color = Color(0x66FFE294),
                 start = startPt,
                 end = endPt,
-                strokeWidth = 2.dp.toPx(),
+                strokeWidth = 4.5.dp.toPx(),
+                cap = StrokeCap.Round
+            )
+            drawLine(
+                color = Color(0xFFFFEBB0),
+                start = startPt,
+                end = endPt,
+                strokeWidth = 2.2.dp.toPx(),
                 cap = StrokeCap.Round
             )
         }
 
         Text(
             text = type.label,
-            color = Color(0xFFF3E2C5),
-            fontSize = 9.sp,
+            color = Color(0xFFFFF1D0),
+            fontSize = 9.5.sp,
             fontWeight = FontWeight.Bold,
             maxLines = 1,
             textAlign = TextAlign.Center
@@ -1982,16 +2049,16 @@ private fun RuleNumberedRow(number: String, text: String) {
     ) {
         Text(
             text = number,
-            color = Color(0xFFD6B9B4),
-            fontSize = 13.5.sp,
+            color = Color(0xFFD8BCB7),
+            fontSize = 14.5.sp,
             fontWeight = FontWeight.Medium,
-            lineHeight = 19.sp
+            lineHeight = 21.sp
         )
         Text(
             text = text,
-            color = Color(0xFFEDE2DE),
-            fontSize = 13.5.sp,
-            lineHeight = 19.sp,
+            color = Color(0xFFEFE2DE),
+            fontSize = 14.5.sp,
+            lineHeight = 21.sp,
             modifier = Modifier.weight(1f)
         )
     }
