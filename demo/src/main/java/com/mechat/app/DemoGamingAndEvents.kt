@@ -116,6 +116,7 @@ private const val GITHUB_RAW_BASE =
     "https://raw.githubusercontent.com/khaiwilsan676-alt/khai_dev2/main/"
 
 private const val GRAND_JACKPOT_LOGO_URL = "${GITHUB_RAW_BASE}public/IMG_20261228_143452.png"
+private const val CHRISTMAS_SLOT_LOGO_URL = "${GITHUB_RAW_BASE}public/IMG_20261228_220445.png"
 private const val GRAND_JACKPOT_BG_URL = "${GITHUB_RAW_BASE}public/file_00000000ddd892a78bb665b57eba3cd9.png"
 private const val MACHINE_FRAME_URL = "${GITHUB_RAW_BASE}public/IMG_20261228_135905.png"
 
@@ -500,6 +501,7 @@ fun DemoGamingAndEventsPage(onBack: () -> Unit = {}) {
     val context = LocalContext.current
     var showMenuSheet by remember { mutableStateOf(false) }
     var showGameSheet by remember { mutableStateOf(false) }
+    var showChristmasSlot by remember { mutableStateOf(false) }
     var isGameLoading by remember { mutableStateOf(true) }
     var isMuted by remember { mutableStateOf(false) }
 
@@ -588,12 +590,47 @@ fun DemoGamingAndEventsPage(onBack: () -> Unit = {}) {
                             )
                         }
 
-                        Spacer(modifier = Modifier.weight(1f))
+                        Column(
+                            modifier = Modifier
+                                .weight(1f)
+                                .clip(RoundedCornerShape(12.dp))
+                                .clickable {
+                                    showMenuSheet = false
+                                    showChristmasSlot = true
+                                }
+                                .padding(vertical = 2.dp),
+                            horizontalAlignment = Alignment.CenterHorizontally
+                        ) {
+                            RemoteImage(
+                                url = CHRISTMAS_SLOT_LOGO_URL,
+                                contentDescription = "Christmas Slot",
+                                modifier = Modifier.size(54.dp),
+                                contentScale = ContentScale.Fit,
+                                placeholderColor = Color.Transparent
+                            )
+                            Spacer(modifier = Modifier.height(6.dp))
+                            Text(
+                                text = "Christmas Slot",
+                                color = Color.White,
+                                fontSize = 11.sp,
+                                fontWeight = FontWeight.Medium,
+                                textAlign = TextAlign.Center,
+                                maxLines = 1,
+                                overflow = TextOverflow.Ellipsis
+                            )
+                        }
+
                         Spacer(modifier = Modifier.weight(1f))
                         Spacer(modifier = Modifier.weight(1f))
                     }
                 }
             }
+        }
+
+        if (showChristmasSlot) {
+            ChristmasSlotDemoScreen(
+                onBack = { showChristmasSlot = false }
+            )
         }
 
         // 60VH Fixed Non-Draggable Game Overlay (cannot be dragged down by hand, allows frame overflow without crop)
