@@ -4,4 +4,4 @@ dependencyResolutionManagement {
     repositories { google(); mavenCentral() }
 }
 rootProject.name = "MeChat"
-include(":app", ":edits")
+include(":app", ":edits", ":demo")
