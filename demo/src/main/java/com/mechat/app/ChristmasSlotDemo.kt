@@ -1,8 +1,12 @@
 package com.mechat.app
 
+import android.content.Context
+import android.media.AudioAttributes
+import android.media.MediaPlayer
 import androidx.compose.animation.core.Animatable
 import androidx.compose.animation.core.CubicBezierEasing
 import androidx.compose.animation.core.FastOutSlowInEasing
+import androidx.compose.animation.core.animateFloatAsState
 import androidx.compose.animation.core.tween
 import androidx.compose.foundation.Canvas
 import androidx.compose.foundation.background
@@ -37,6 +41,7 @@ import androidx.compose.material3.HorizontalDivider
 import androidx.compose.material3.Surface
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.DisposableEffect
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableFloatStateOf
@@ -64,6 +69,7 @@ import androidx.compose.ui.graphics.drawscope.Fill
 import androidx.compose.ui.graphics.drawscope.Stroke
 import androidx.compose.ui.graphics.graphicsLayer
 import androidx.compose.ui.layout.ContentScale
+import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.platform.LocalDensity
 import androidx.compose.ui.text.TextStyle
 import androidx.compose.ui.text.font.FontWeight
@@ -73,10 +79,16 @@ import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import androidx.compose.ui.zIndex
 import coil.compose.AsyncImage
+import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.delay
 import kotlinx.coroutines.launch
+import kotlinx.coroutines.withContext
+import java.io.File
+import java.net.HttpURLConnection
+import java.net.URL
 import java.util.Calendar
 import java.util.Locale
+import java.util.concurrent.ConcurrentHashMap
 import kotlin.math.floor
 
 private const val CHRISTMAS_SLOT_BASE_URL =
@@ -108,6 +120,12 @@ private const val CHRISTMAS_SLOT_RULES_BANNER_URL =
 
 private const val CHRISTMAS_WALLET_COIN_ICON_URL =
     "https://raw.githubusercontent.com/khaiwilsan676-alt/Khai-dev/main/public/file_00000000e56882119c217d508b6733dc.png"
+
+private const val CHRISTMAS_BGM_URL =
+    "${CHRISTMAS_SLOT_BASE_URL}VID_20261228_103613_062_bsl.mp4"
+
+private const val CHRISTMAS_CLICK_SOUND_URL =
+    "${CHRISTMAS_SLOT_BASE_URL}VID_20261228_043544_145_bsl.mp4"
 
 private data class ChristmasSlotSymbol(
     val id: String,
@@ -166,6 +184,200 @@ private val ChristmasWinLineColors = listOf(
     Color(0xFFFFFFFF), // White
     Color(0xFFFF4DA6)  // Pink
 )
+
+private object ChristmasAudioCache {
+    private val map = ConcurrentHashMap<String, File>()
+
+    suspend fun load(context: Context, url: String): File? {
+        map[url]?.takeIf { it.exists() && it.length() > 0L }?.let { return it }
+        val file = withContext(Dispatchers.IO) {
+            runCatching {
+                val cacheDir = File(context.cacheDir, "christmas_slot_audio").apply { mkdirs() }
+                val fileName = "${url.hashCode().toUInt()}.mp4"
+                val targetFile = File(cacheDir, fileName)
+                if (targetFile.exists() && targetFile.length() > 0L) {
+                    return@runCatching targetFile
+                }
+                val tempFile = File(cacheDir, "$fileName.tmp")
+                val conn = (URL(url).openConnection() as HttpURLConnection).apply {
+                    connectTimeout = 15_000
+                    readTimeout = 20_000
+                    doInput = true
+                }
+                try {
+                    conn.inputStream.use { input ->
+                        tempFile.outputStream().use { output -> input.copyTo(output) }
+                    }
+                    if (tempFile.length() > 0L) {
+                        tempFile.renameTo(targetFile)
+                        targetFile
+                    } else {
+                        tempFile.delete()
+                        null
+                    }
+                } finally {
+                    conn.disconnect()
+                }
+            }.getOrNull()
+        }
+        if (file != null) map[url] = file
+        return file
+    }
+}
+
+private class ChristmasAudioController(private val context: Context) {
+    private val audioLock = Any()
+    private var bgmPlayer: MediaPlayer? = null
+    private var clickPlayer: MediaPlayer? = null
+    private var clickSourcePath: String? = null
+
+    @Volatile
+    private var muted: Boolean = false
+
+    @Volatile
+    private var released: Boolean = false
+
+    private fun bgmAttrs(): AudioAttributes =
+        AudioAttributes.Builder()
+            .setUsage(AudioAttributes.USAGE_GAME)
+            .setContentType(AudioAttributes.CONTENT_TYPE_MUSIC)
+            .build()
+
+    private fun sfxAttrs(): AudioAttributes =
+        AudioAttributes.Builder()
+            .setUsage(AudioAttributes.USAGE_GAME)
+            .setContentType(AudioAttributes.CONTENT_TYPE_SONIFICATION)
+            .build()
+
+    fun setMuted(isMuted: Boolean) {
+        muted = isMuted
+        val bgmVol = if (isMuted) 0f else 0.55f
+        val clickVol = if (isMuted) 0f else 1.0f
+        synchronized(audioLock) {
+            runCatching { bgmPlayer?.setVolume(bgmVol, bgmVol) }
+            runCatching { clickPlayer?.setVolume(clickVol, clickVol) }
+        }
+    }
+
+    suspend fun startLoopingBgmAndPrepareClick(bgmUrl: String, clickUrl: String) {
+        if (released) return
+        val bgmFile = ChristmasAudioCache.load(context, bgmUrl)
+        val clickFile = ChristmasAudioCache.load(context, clickUrl)
+
+        withContext(Dispatchers.IO) {
+            if (released) return@withContext
+            if (bgmFile != null) {
+                runCatching {
+                    val player = MediaPlayer().apply {
+                        setAudioAttributes(bgmAttrs())
+                        setDataSource(bgmFile.absolutePath)
+                        isLooping = true
+                        val v = if (muted) 0f else 0.55f
+                        setVolume(v, v)
+                        prepare()
+                        start()
+                    }
+                    synchronized(audioLock) {
+                        if (released) {
+                            player.release()
+                        } else {
+                            bgmPlayer?.runCatching {
+                                if (isPlaying) stop()
+                                release()
+                            }
+                            bgmPlayer = player
+                        }
+                    }
+                }
+            }
+            if (clickFile != null) {
+                runCatching {
+                    val prepared = MediaPlayer().apply {
+                        setAudioAttributes(sfxAttrs())
+                        setDataSource(clickFile.absolutePath)
+                        isLooping = false
+                        val v = if (muted) 0f else 1.0f
+                        setVolume(v, v)
+                        prepare()
+                    }
+                    synchronized(audioLock) {
+                        if (released) {
+                            prepared.release()
+                        } else {
+                            clickPlayer?.runCatching {
+                                if (isPlaying) stop()
+                                release()
+                            }
+                            clickPlayer = prepared
+                            clickSourcePath = clickFile.absolutePath
+                        }
+                    }
+                }
+            }
+        }
+    }
+
+    suspend fun playClick(url: String) {
+        if (released || muted) return
+        val file = ChristmasAudioCache.load(context, url) ?: return
+        withContext(Dispatchers.IO) {
+            if (released || muted) return@withContext
+            synchronized(audioLock) {
+                if (released || muted) return@synchronized
+                val existing = clickPlayer
+                val reused = if (existing != null && clickSourcePath == file.absolutePath) {
+                    runCatching {
+                        existing.setVolume(1.0f, 1.0f)
+                        existing.seekTo(0)
+                        if (!existing.isPlaying) existing.start()
+                        true
+                    }.getOrDefault(false)
+                } else {
+                    false
+                }
+                if (!reused) {
+                    existing?.runCatching {
+                        if (isPlaying) stop()
+                        release()
+                    }
+                    clickPlayer = null
+                    clickSourcePath = null
+                    runCatching {
+                        val player = MediaPlayer().apply {
+                            setAudioAttributes(sfxAttrs())
+                            setDataSource(file.absolutePath)
+                            isLooping = false
+                            setVolume(1.0f, 1.0f)
+                            prepare()
+                            start()
+                        }
+                        if (released) {
+                            player.release()
+                        } else {
+                            clickPlayer = player
+                            clickSourcePath = file.absolutePath
+                        }
+                    }
+                }
+            }
+        }
+    }
+
+    fun releaseAll() {
+        released = true
+        synchronized(audioLock) {
+            listOf(bgmPlayer, clickPlayer).forEach { mp ->
+                mp?.runCatching {
+                    if (isPlaying) stop()
+                    release()
+                }
+            }
+            bgmPlayer = null
+            clickPlayer = null
+            clickSourcePath = null
+        }
+    }
+}
 
 private fun initialChristmasGrid(): List<List<ChristmasSlotSymbol>> {
     fun sym(id: String) = ChristmasSlotSymbols.first { it.id == id }
@@ -477,7 +689,6 @@ private fun CsReelColumn(
             offsetAnim.snapTo(0f)
             activeAnimSpinId = spinTriggerId
 
-            // Smooth downward slot-machine reel roll + slight overshoot + bounce settle
             offsetAnim.animateTo(
                 targetValue = totalSteps + 0.22f,
                 animationSpec = tween(
@@ -632,7 +843,6 @@ private fun CsSlotReelGrid(
                 )
         )
 
-        // Win Paylines Overlay (Green, Orange, Golden, Red, White, Pink — NO circles on lines)
         if (winningLines.isNotEmpty() && !isSpinning) {
             Canvas(
                 modifier = Modifier
@@ -694,7 +904,6 @@ private fun CsSlotReelGrid(
     }
 }
 
-// Glossy 3D Purple Bottom Dock Bar
 @Composable
 private fun CsPurpleBottomDock(
     modifier: Modifier = Modifier,
@@ -782,7 +991,6 @@ private fun CsPurpleBottomDock(
     }
 }
 
-// Compact centered card for Rules & History
 @Composable
 private fun CsPurplePopupShell(
     bannerTitle: String,
@@ -808,7 +1016,7 @@ private fun CsPurplePopupShell(
         Box(
             modifier = Modifier
                 .fillMaxWidth(0.92f)
-                .fillMaxHeight(0.62f)
+                .fillMaxHeight(0.78f)
                 .clickable(
                     interactionSource = remember { MutableInteractionSource() },
                     indication = null,
@@ -1386,7 +1594,9 @@ fun ChristmasSlotDemo(
     onRulesClick: () -> Unit = {},
     onHistoryClick: () -> Unit = {}
 ) {
+    val context = LocalContext.current
     val scope = rememberCoroutineScope()
+    val audioController = remember(context) { ChristmasAudioController(context.applicationContext) }
 
     // Existing coins & game logic same rakha hai
     var balance by remember { mutableIntStateOf(10_000) }
@@ -1405,12 +1615,45 @@ fun ChristmasSlotDemo(
     var historyOpen by remember { mutableStateOf(false) }
     var spinHistory by remember { mutableStateOf<List<ChristmasSpinHistoryItem>>(emptyList()) }
 
-    // Natural image aspect ratios (updated automatically from loaded images so ZERO stretching occurs)
+    var maxPopTrigger by remember { mutableIntStateOf(0) }
+    var spinPopTrigger by remember { mutableIntStateOf(0) }
+    val maxScale by animateFloatAsState(
+        targetValue = if (maxPopTrigger % 2 == 1) 1.13f else 1f,
+        animationSpec = tween(durationMillis = 120, easing = FastOutSlowInEasing),
+        label = "maxPop"
+    )
+    val spinScale by animateFloatAsState(
+        targetValue = if (spinPopTrigger % 2 == 1) 1.14f else 1f,
+        animationSpec = tween(durationMillis = 120, easing = FastOutSlowInEasing),
+        label = "spinPop"
+    )
+
+    // Natural image aspect ratios
     var topFrameRatio by remember { mutableFloatStateOf(3.10f) }
     var mainFrameRatio by remember { mutableFloatStateOf(1.18f) }
     var maxBtnRatio by remember { mutableFloatStateOf(1.65f) }
     var midWinRatio by remember { mutableFloatStateOf(3.25f) }
     var spinBtnRatio by remember { mutableFloatStateOf(1.75f) }
+
+    LaunchedEffect(Unit) {
+        audioController.setMuted(muted)
+        audioController.startLoopingBgmAndPrepareClick(
+            bgmUrl = CHRISTMAS_BGM_URL,
+            clickUrl = CHRISTMAS_CLICK_SOUND_URL
+        )
+    }
+
+    LaunchedEffect(muted) {
+        audioController.setMuted(muted)
+    }
+
+    DisposableEffect(Unit) {
+        onDispose { audioController.releaseAll() }
+    }
+
+    fun playClick() {
+        scope.launch { audioController.playClick(CHRISTMAS_CLICK_SOUND_URL) }
+    }
 
     LaunchedEffect(Unit) {
         delay(1500L)
@@ -1447,6 +1690,12 @@ fun ChristmasSlotDemo(
 
     fun spinSlots() {
         if (isSpinning) return
+        playClick()
+        scope.launch {
+            spinPopTrigger += 1
+            delay(120L)
+            spinPopTrigger += 1
+        }
         if (balance < bet) {
             result = "Not enough demo coins"
             return
@@ -1462,11 +1711,10 @@ fun ChristmasSlotDemo(
             val prevGrid = reelGrid
             val finalGrid = List(5) { List(3) { ChristmasSlotSymbols.random() } }
 
-            // Build downward rolling slot strips for all 5 columns (staggered left-to-right stop)
             val newStrips = List(5) { col ->
                 val steps = 12 + col * 4
                 buildList {
-                    add(ChristmasSlotSymbols.random()) // top buffer for bounce overshoot
+                    add(ChristmasSlotSymbols.random())
                     add(finalGrid[col][0])
                     add(finalGrid[col][1])
                     add(finalGrid[col][2])
@@ -1474,7 +1722,7 @@ fun ChristmasSlotDemo(
                     add(prevGrid[col][0])
                     add(prevGrid[col][1])
                     add(prevGrid[col][2])
-                    add(ChristmasSlotSymbols.random()) // bottom buffer
+                    add(ChristmasSlotSymbols.random())
                 }
             }
 
@@ -1482,7 +1730,6 @@ fun ChristmasSlotDemo(
             reelGrid = finalGrid
             spinTriggerId += 1
 
-            // Wait for all 5 columns to roll downward and bounce-settle
             delay(1_620L)
 
             val middleRow = finalGrid.map { it[1].id }
@@ -1528,7 +1775,6 @@ fun ChristmasSlotDemo(
             ),
         contentAlignment = Alignment.BottomCenter
     ) {
-        // 70VH sheet height + decreased top curve (applies cleanly to both Loading and Main screen)
         Surface(
             modifier = Modifier
                 .fillMaxWidth()
@@ -1542,7 +1788,6 @@ fun ChristmasSlotDemo(
             color = Color(0xFF14070B)
         ) {
             Box(modifier = Modifier.fillMaxSize()) {
-                // Same Background Theme Image (Loading + Game dono me)
                 AsyncImage(
                     model = CHRISTMAS_SLOT_BG_URL,
                     contentDescription = "Christmas Slot background",
@@ -1550,7 +1795,6 @@ fun ChristmasSlotDemo(
                     modifier = Modifier.fillMaxSize()
                 )
 
-                // Background ko dim rakhne ke liye overlay
                 Box(
                     modifier = Modifier
                         .fillMaxSize()
@@ -1558,7 +1802,6 @@ fun ChristmasSlotDemo(
                 )
 
                 if (isLoading) {
-                    // Loading Page: Center Logo + Christmas Slot name
                     Column(
                         modifier = Modifier.align(Alignment.Center),
                         horizontalAlignment = Alignment.CenterHorizontally,
@@ -1578,20 +1821,17 @@ fun ChristmasSlotDemo(
                         )
                     }
                 } else {
-                    // Main Game Screen
                     Column(
                         modifier = Modifier
                             .fillMaxSize()
                             .padding(top = 8.dp, bottom = 6.dp),
                         horizontalAlignment = Alignment.CenterHorizontally
                     ) {
-                        // Top Header: Same Wild Party Icons + Christmas Slot Heading
                         Box(
                             modifier = Modifier
                                 .fillMaxWidth()
                                 .padding(bottom = 4.dp)
                         ) {
-                            // Left Icons: Sound/Mute + Rules (?)
                             Row(
                                 modifier = Modifier
                                     .align(Alignment.CenterStart)
@@ -1599,7 +1839,12 @@ fun ChristmasSlotDemo(
                                 horizontalArrangement = Arrangement.spacedBy(6.dp),
                                 verticalAlignment = Alignment.CenterVertically
                             ) {
-                                CsGlassTopButton(onClick = { muted = !muted }) {
+                                CsGlassTopButton(
+                                    onClick = {
+                                        playClick()
+                                        muted = !muted
+                                    }
+                                ) {
                                     Canvas(Modifier.size(15.dp)) {
                                         val p = Path().apply {
                                             moveTo(1.5.dp.toPx(), 5.dp.toPx())
@@ -1640,6 +1885,7 @@ fun ChristmasSlotDemo(
 
                                 CsGlassTopButton(
                                     onClick = {
+                                        playClick()
                                         historyOpen = false
                                         rulesOpen = true
                                         onRulesClick()
@@ -1657,7 +1903,6 @@ fun ChristmasSlotDemo(
                                 }
                             }
 
-                            // Middle Heading: Christmas Slot
                             Text(
                                 text = "Christmas Slot",
                                 modifier = Modifier.align(Alignment.Center),
@@ -1675,7 +1920,6 @@ fun ChristmasSlotDemo(
                                 )
                             )
 
-                            // Right Icons: History (3-line) + Minimize + Close
                             Row(
                                 modifier = Modifier
                                     .align(Alignment.CenterEnd)
@@ -1685,6 +1929,7 @@ fun ChristmasSlotDemo(
                             ) {
                                 CsGlassTopButton(
                                     onClick = {
+                                        playClick()
                                         rulesOpen = false
                                         historyOpen = true
                                         onHistoryClick()
@@ -1700,7 +1945,12 @@ fun ChristmasSlotDemo(
                                     }
                                 }
 
-                                CsGlassTopButton(onClick = onMinimize) {
+                                CsGlassTopButton(
+                                    onClick = {
+                                        playClick()
+                                        onMinimize()
+                                    }
+                                ) {
                                     Canvas(Modifier.size(14.dp)) {
                                         val tri = Path().apply {
                                             moveTo(2.2.dp.toPx(), 4.2.dp.toPx())
@@ -1722,7 +1972,12 @@ fun ChristmasSlotDemo(
                                     }
                                 }
 
-                                CsGlassTopButton(onClick = onClose) {
+                                CsGlassTopButton(
+                                    onClick = {
+                                        playClick()
+                                        onClose()
+                                    }
+                                ) {
                                     Canvas(Modifier.size(14.dp)) {
                                         val a = 3.1.dp.toPx()
                                         val b = 10.9.dp.toPx()
@@ -1735,7 +1990,6 @@ fun ChristmasSlotDemo(
                             }
                         }
 
-                        // Slot Top Frame (with JACKPOT + live value inside top blue box) + Slot Main Frame
                         BoxWithConstraints(
                             modifier = Modifier
                                 .fillMaxWidth()
@@ -1754,12 +2008,13 @@ fun ChristmasSlotDemo(
                                 modifier = Modifier.width(machineW),
                                 horizontalAlignment = Alignment.CenterHorizontally
                             ) {
-                                // Top Frame + Exact Screenshot Style JACKPOT Header inside the top glowing box
+                                // Top Frame shifted 2dp down + bold JACKPOT & value shifted 3dp up
                                 Box(
                                     modifier = Modifier
                                         .wrapContentWidth(unbounded = true)
                                         .width(topFrameW)
-                                        .height(topFrameH),
+                                        .height(topFrameH)
+                                        .offset(y = 2.dp),
                                     contentAlignment = Alignment.TopCenter
                                 ) {
                                     AsyncImage(
@@ -1778,16 +2033,17 @@ fun ChristmasSlotDemo(
                                     Column(
                                         modifier = Modifier
                                             .align(Alignment.TopCenter)
-                                            .padding(top = topFrameH * 0.085f),
+                                            .padding(top = topFrameH * 0.085f)
+                                            .offset(y = (-3).dp),
                                         horizontalAlignment = Alignment.CenterHorizontally,
                                         verticalArrangement = Arrangement.spacedBy((-3).dp)
                                     ) {
                                         Text(
                                             text = "JACKPOT",
                                             color = Color(0xFFF3E8FF),
-                                            fontSize = 14.sp,
+                                            fontSize = 15.sp,
                                             fontWeight = FontWeight.Black,
-                                            letterSpacing = 1.2.sp,
+                                            letterSpacing = 1.4.sp,
                                             maxLines = 1,
                                             style = TextStyle(
                                                 shadow = Shadow(
@@ -1800,7 +2056,7 @@ fun ChristmasSlotDemo(
                                         Text(
                                             text = formatJackpotNumber(jackpotAmount),
                                             color = Color(0xFFFFE135),
-                                            fontSize = 20.sp,
+                                            fontSize = 21.sp,
                                             fontWeight = FontWeight.Black,
                                             letterSpacing = 0.8.sp,
                                             maxLines = 1,
@@ -1822,7 +2078,6 @@ fun ChristmasSlotDemo(
                                         .offset(y = (-2).dp),
                                     contentAlignment = Alignment.TopCenter
                                 ) {
-                                    // 5x3 Golden Cylinder Reels — height increased from the top
                                     CsSlotReelGrid(
                                         columns = reelGrid,
                                         columnStrips = columnStrips,
@@ -1840,7 +2095,6 @@ fun ChristmasSlotDemo(
                                             .height(mainFrameH * 0.685f)
                                     )
 
-                                    // Main Frame image (100% natural un-stretched proportions)
                                     AsyncImage(
                                         model = CHRISTMAS_SLOT_MAIN_FRAME_URL,
                                         contentDescription = "Slot Main Frame",
@@ -1854,24 +2108,30 @@ fun ChristmasSlotDemo(
                                         modifier = Modifier.fillMaxSize()
                                     )
 
-                                    // [ - ] [ 100 ] [ + ] Bet Bar (+6dp upar shift)
+                                    // [-, 100, +] shifted up 2dp
                                     CsSlotBetBar(
                                         bet = bet,
                                         onDecrease = {
-                                            if (!isSpinning) bet = (bet - 100).coerceAtLeast(100)
+                                            if (!isSpinning) {
+                                                playClick()
+                                                bet = (bet - 100).coerceAtLeast(100)
+                                            }
                                         },
                                         onIncrease = {
-                                            if (!isSpinning) bet = (bet + 100).coerceAtMost(1_000)
+                                            if (!isSpinning) {
+                                                playClick()
+                                                bet = (bet + 100).coerceAtMost(1_000)
+                                            }
                                         },
                                         modifier = Modifier
                                             .align(Alignment.BottomCenter)
                                             .padding(bottom = mainFrameH * 0.075f + 6.dp)
+                                            .offset(y = (-2).dp)
                                     )
                                 }
                             }
                         }
 
-                        // Glossy 3D Purple Bottom Dock Bar wrapping natural un-stretched Max | Middle Win | Spin buttons
                         CsPurpleBottomDock(
                             modifier = Modifier
                                 .fillMaxWidth()
@@ -1898,11 +2158,23 @@ fun ChristmasSlotDemo(
                                     modifier = Modifier
                                         .weight(maxBtnRatio)
                                         .aspectRatio(maxBtnRatio)
+                                        .graphicsLayer {
+                                            scaleX = maxScale
+                                            scaleY = maxScale
+                                        }
                                         .clickable(
                                             interactionSource = remember { MutableInteractionSource() },
                                             indication = null
                                         ) {
-                                            if (!isSpinning) bet = 1_000
+                                            if (!isSpinning) {
+                                                playClick()
+                                                bet = 1_000
+                                                scope.launch {
+                                                    maxPopTrigger += 1
+                                                    delay(120L)
+                                                    maxPopTrigger += 1
+                                                }
+                                            }
                                         }
                                 )
 
@@ -1924,6 +2196,25 @@ fun ChristmasSlotDemo(
                                         },
                                         modifier = Modifier.fillMaxSize()
                                     )
+                                    if (lastWin > 0) {
+                                        Text(
+                                            text = "+${formatWalletBalance(lastWin)}",
+                                            color = Color(0xFFFFE57F),
+                                            fontSize = 12.sp,
+                                            fontWeight = FontWeight.Black,
+                                            maxLines = 1,
+                                            modifier = Modifier
+                                                .align(Alignment.BottomCenter)
+                                                .padding(bottom = 2.dp),
+                                            style = TextStyle(
+                                                shadow = Shadow(
+                                                    color = Color.Black.copy(alpha = 0.9f),
+                                                    offset = Offset(0f, 1.5f),
+                                                    blurRadius = 3f
+                                                )
+                                            )
+                                        )
+                                    }
                                 }
 
                                 AsyncImage(
@@ -1939,6 +2230,10 @@ fun ChristmasSlotDemo(
                                     modifier = Modifier
                                         .weight(spinBtnRatio)
                                         .aspectRatio(spinBtnRatio)
+                                        .graphicsLayer {
+                                            scaleX = spinScale
+                                            scaleY = spinScale
+                                        }
                                         .clickable(
                                             interactionSource = remember { MutableInteractionSource() },
                                             indication = null
@@ -1950,7 +2245,6 @@ fun ChristmasSlotDemo(
                         }
                     }
 
-                    // Black/70 Wallet Balance Pill directly below Speaker icon (overlaid without shifting any position)
                     CsWalletBalancePill(
                         balance = balance,
                         modifier = Modifier
@@ -1959,12 +2253,10 @@ fun ChristmasSlotDemo(
                             .zIndex(15f)
                     )
 
-                    // Rules Popup (? icon click par)
                     if (rulesOpen) {
                         CsRulesPopup(onDismiss = { rulesOpen = false })
                     }
 
-                    // History Popup (3-line icon click par)
                     if (historyOpen) {
                         CsHistoryPopup(
                             history = spinHistory,
