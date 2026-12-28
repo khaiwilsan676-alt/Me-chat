@@ -292,6 +292,7 @@ fun Homepage() {
     val context = LocalContext.current
     var selectedHomeSubTab by remember { mutableIntStateOf(0) } // 0 = Explore, 1 = Me
     var showSearch by remember { mutableStateOf(false) }
+    var showDemoGamingEvents by remember { mutableStateOf(false) }
     var leaderboardTab by remember { mutableStateOf<String?>(null) }
     var openedMeSubPage by remember { mutableStateOf<String?>(null) }
     var openedRoom by remember { mutableStateOf<HomeRoomItem?>(null) }
@@ -343,6 +344,8 @@ fun Homepage() {
                     initialTab = leaderboardTab ?: "rich",
                     onBack = { leaderboardTab = null }
                 )
+            } else if (showDemoGamingEvents) {
+                DemoGamingAndEventsPage(onBack = { showDemoGamingEvents = false })
             } else if (showSearch) {
                 SearchPage(onBack = { showSearch = false })
             } else {
@@ -397,7 +400,8 @@ fun Homepage() {
                             0 -> HomeContent(
                                 selectedSubTab = selectedHomeSubTab,
                                 onLeaderboardTab = { leaderboardTab = it },
-                                onRoomClick = { openedRoom = it }
+                                onRoomClick = { openedRoom = it },
+                                onDemoGamesClick = { showDemoGamingEvents = true }
                             )
                             1 -> MessagePage()
                             2 -> MePage(
@@ -1012,7 +1016,8 @@ private fun HousePlusOutlineIconButton(
 private fun HomeContent(
     selectedSubTab: Int,
     onLeaderboardTab: (String) -> Unit,
-    onRoomClick: (HomeRoomItem) -> Unit
+    onRoomClick: (HomeRoomItem) -> Unit,
+    onDemoGamesClick: () -> Unit
 ) {
     if (selectedSubTab == 1) {
         MinePage()
@@ -1031,7 +1036,8 @@ private fun HomeContent(
             .padding(horizontal = 12.dp, vertical = 4.dp),
         verticalArrangement = Arrangement.spacedBy(8.dp)
     ) {
-        ImagePromoBanner(onClick = { /* TODO: Banner action */ })
+        ImagePromoBanner(onClick = onDemoGamesClick)
+        DemoGamesEntryCard(onClick = onDemoGamesClick)
 
         Row(
             modifier = Modifier.fillMaxWidth(),
