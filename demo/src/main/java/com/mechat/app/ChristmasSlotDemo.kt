@@ -125,7 +125,7 @@ private const val CHRISTMAS_BGM_URL =
     "${CHRISTMAS_SLOT_BASE_URL}VID_20261228_103613_062_bsl.mp4"
 
 private const val CHRISTMAS_CLICK_SOUND_URL =
-    "${CHRISTMAS_SLOT_BASE_URL}VID_20261228_043544_145_bsl.mp4"
+    "${CHRISTMAS_SLOT_BASE_URL}VID_20261228_043701_228_bsl.mp4"
 
 private data class ChristmasSlotSymbol(
     val id: String,
@@ -1748,8 +1748,8 @@ fun ChristmasSlotDemo(
             balance += win
             winningLines = if (win > 0) detectedLines else emptyList()
             result = when {
-                effectiveMultiplier >= 8 -> "🎉 JACKPOT! +$win"
-                effectiveMultiplier > 0 -> "✨ NICE WIN! +$win"
+                effectiveMultiplier >= 8 -> " JACKPOT! +$win"
+                effectiveMultiplier > 0 -> " NICE WIN! +$win"
                 else -> "Try again — good luck!"
             }
             spinHistory = (listOf(
@@ -2205,7 +2205,7 @@ fun ChristmasSlotDemo(
                                             maxLines = 1,
                                             modifier = Modifier
                                                 .align(Alignment.BottomCenter)
-                                                .padding(bottom = 2.dp),
+                                                .padding(bottom = 8.dp),
                                             style = TextStyle(
                                                 shadow = Shadow(
                                                     color = Color.Black.copy(alpha = 0.9f),
