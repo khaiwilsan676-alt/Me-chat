@@ -5,7 +5,8 @@ on:
   push:
     branches: [main]
     paths:
-      - 'app/**'
+      - 'demo/**'
+      - 'app/src/main/java/com/mechat/app/DemoGamingAndEvents.kt'
       - 'edits/**'
       - 'build.gradle.kts'
       - 'settings.gradle.kts'
