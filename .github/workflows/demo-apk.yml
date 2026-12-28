@@ -1,4 +1,4 @@
-name: Build MeChat Demo APK
+name: Build Standalone Demo Gaming and Events APK
 
 on:
   workflow_dispatch:
@@ -16,7 +16,7 @@ permissions:
   contents: read
 
 concurrency:
-  group: mechat-demo-apk-${{ github.ref }}
+  group: standalone-demo-apk-${{ github.ref }}
   cancel-in-progress: true
 
 jobs:
@@ -52,12 +52,12 @@ jobs:
           gradle-version: '8.13'
 
       - name: Build demo APK
-        run: gradle --no-daemon --stacktrace :app:assembleDebug
+        run: gradle --no-daemon --stacktrace :demo:assembleDebug
 
       - name: Verify APK exists and is signed
         run: |
           set -euo pipefail
-          APK="app/build/outputs/apk/debug/app-debug.apk"
+          APK="demo/build/outputs/apk/debug/demo-debug.apk"
           test -s "$APK"
           SDK_ROOT="${ANDROID_HOME:-/usr/local/lib/android/sdk}"
           APKSIGNER="$(find "$SDK_ROOT/build-tools" -type f -name apksigner -print -quit)"
@@ -67,8 +67,8 @@ jobs:
       - name: Upload Demo APK
         uses: actions/upload-artifact@v4
         with:
-          name: MeChat-Demo-Gaming-and-Events-APK
-          path: app/build/outputs/apk/debug/app-debug.apk
+          name: Demo-Gaming-and-Events-APK
+          path: demo/build/outputs/apk/debug/demo-debug.apk
           if-no-files-found: error
           retention-days: 14
 
@@ -76,7 +76,7 @@ jobs:
         if: failure()
         uses: actions/upload-artifact@v4
         with:
-          name: MeChat-Demo-APK-Build-Reports
+          name: Standalone-Demo-APK-Build-Reports
           path: |
             **/build/reports/**
             **/build/outputs/logs/**
