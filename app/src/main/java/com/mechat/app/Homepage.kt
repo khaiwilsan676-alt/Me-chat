@@ -1402,6 +1402,26 @@ private fun AudioWaveIcon(
 }
 
 @Composable
+@Composable
+private fun DemoGamesEntryCard(onClick: () -> Unit) {
+    Row(
+        modifier = Modifier
+            .fillMaxWidth()
+            .clip(RoundedCornerShape(10.dp))
+            .background(Brush.horizontalGradient(listOf(Color(0xFF172B55), Color(0xFF6A315C))))
+            .clickable(onClick = onClick)
+            .padding(horizontal = 16.dp, vertical = 13.dp),
+        verticalAlignment = Alignment.CenterVertically,
+        horizontalArrangement = Arrangement.SpaceBetween
+    ) {
+        Column(modifier = Modifier.weight(1f)) {
+            Text("DEMO GAMING & EVENTS", color = Color.White, fontSize = 14.sp, fontWeight = FontWeight.Bold)
+            Text("Explore games and event experiences", color = Color.White.copy(alpha = 0.82f), fontSize = 11.sp)
+        }
+        Text("PLAY  ›", color = Color.White, fontSize = 13.sp, fontWeight = FontWeight.Bold)
+    }
+}
+
 private fun ImagePromoBanner(onClick: () -> Unit) {
     val context = LocalContext.current
     val shape = RoundedCornerShape(6.dp)
