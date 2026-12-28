@@ -6,7 +6,6 @@ import android.media.MediaPlayer
 import androidx.compose.animation.core.Animatable
 import androidx.compose.animation.core.CubicBezierEasing
 import androidx.compose.animation.core.FastOutSlowInEasing
-import androidx.compose.animation.core.animateFloatAsState
 import androidx.compose.animation.core.tween
 import androidx.compose.foundation.Canvas
 import androidx.compose.foundation.background
@@ -1615,18 +1614,26 @@ fun ChristmasSlotDemo(
     var historyOpen by remember { mutableStateOf(false) }
     var spinHistory by remember { mutableStateOf<List<ChristmasSpinHistoryItem>>(emptyList()) }
 
-    var maxPopTrigger by remember { mutableIntStateOf(0) }
-    var spinPopTrigger by remember { mutableIntStateOf(0) }
-    val maxScale by animateFloatAsState(
-        targetValue = if (maxPopTrigger % 2 == 1) 1.13f else 1f,
-        animationSpec = tween(durationMillis = 120, easing = FastOutSlowInEasing),
-        label = "maxPop"
-    )
-    val spinScale by animateFloatAsState(
-        targetValue = if (spinPopTrigger % 2 == 1) 1.14f else 1f,
-        animationSpec = tween(durationMillis = 120, easing = FastOutSlowInEasing),
-        label = "spinPop"
-    )
+    val maxPopScale = remember { Animatable(1f) }
+    val spinPopScale = remember { Animatable(1f) }
+
+    fun triggerButtonPop(anim: Animatable<Float, *>) {
+        scope.launch {
+            anim.stop()
+            anim.animateTo(
+                targetValue = 0.86f,
+                animationSpec = tween(durationMillis = 55, easing = FastOutSlowInEasing)
+            )
+            anim.animateTo(
+                targetValue = 1.18f,
+                animationSpec = tween(durationMillis = 95, easing = FastOutSlowInEasing)
+            )
+            anim.animateTo(
+                targetValue = 1f,
+                animationSpec = tween(durationMillis = 100, easing = FastOutSlowInEasing)
+            )
+        }
+    }
 
     // Natural image aspect ratios
     var topFrameRatio by remember { mutableFloatStateOf(3.10f) }
@@ -1691,11 +1698,7 @@ fun ChristmasSlotDemo(
     fun spinSlots() {
         if (isSpinning) return
         playClick()
-        scope.launch {
-            spinPopTrigger += 1
-            delay(120L)
-            spinPopTrigger += 1
-        }
+        triggerButtonPop(spinPopScale)
         if (balance < bet) {
             result = "Not enough demo coins"
             return
@@ -1705,7 +1708,6 @@ fun ChristmasSlotDemo(
         winningLines = emptyList()
         balance -= currentBet
         jackpotAmount += (currentBet / 10L).coerceAtLeast(15L)
-        lastWin = 0
 
         scope.launch {
             val prevGrid = reelGrid
@@ -1744,12 +1746,14 @@ fun ChristmasSlotDemo(
             val effectiveMultiplier = if (multiplier > 0) multiplier else if (detectedLines.isNotEmpty()) 2 else 0
             val win = currentBet * effectiveMultiplier
 
-            lastWin = win
+            if (win > 0) {
+                lastWin += win
+            }
             balance += win
             winningLines = if (win > 0) detectedLines else emptyList()
             result = when {
-                effectiveMultiplier >= 8 -> " JACKPOT! +$win"
-                effectiveMultiplier > 0 -> " NICE WIN! +$win"
+                effectiveMultiplier >= 8 -> "🎉 JACKPOT! +$win"
+                effectiveMultiplier > 0 -> "✨ NICE WIN! +$win"
                 else -> "Try again — good luck!"
             }
             spinHistory = (listOf(
@@ -2158,9 +2162,10 @@ fun ChristmasSlotDemo(
                                     modifier = Modifier
                                         .weight(maxBtnRatio)
                                         .aspectRatio(maxBtnRatio)
+                                        .zIndex(if (maxPopScale.value != 1f) 3f else 0f)
                                         .graphicsLayer {
-                                            scaleX = maxScale
-                                            scaleY = maxScale
+                                            scaleX = maxPopScale.value
+                                            scaleY = maxPopScale.value
                                         }
                                         .clickable(
                                             interactionSource = remember { MutableInteractionSource() },
@@ -2169,11 +2174,7 @@ fun ChristmasSlotDemo(
                                             if (!isSpinning) {
                                                 playClick()
                                                 bet = 1_000
-                                                scope.launch {
-                                                    maxPopTrigger += 1
-                                                    delay(120L)
-                                                    maxPopTrigger += 1
-                                                }
+                                                triggerButtonPop(maxPopScale)
                                             }
                                         }
                                 )
@@ -2205,7 +2206,8 @@ fun ChristmasSlotDemo(
                                             maxLines = 1,
                                             modifier = Modifier
                                                 .align(Alignment.BottomCenter)
-                                                .padding(bottom = 8.dp),
+                                                .padding(bottom = 2.dp)
+                                                .offset(y = (-10).dp),
                                             style = TextStyle(
                                                 shadow = Shadow(
                                                     color = Color.Black.copy(alpha = 0.9f),
@@ -2230,9 +2232,10 @@ fun ChristmasSlotDemo(
                                     modifier = Modifier
                                         .weight(spinBtnRatio)
                                         .aspectRatio(spinBtnRatio)
+                                        .zIndex(if (spinPopScale.value != 1f) 3f else 0f)
                                         .graphicsLayer {
-                                            scaleX = spinScale
-                                            scaleY = spinScale
+                                            scaleX = spinPopScale.value
+                                            scaleY = spinPopScale.value
                                         }
                                         .clickable(
                                             interactionSource = remember { MutableInteractionSource() },
