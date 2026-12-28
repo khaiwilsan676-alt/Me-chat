@@ -575,7 +575,7 @@ private fun GrandJackpotMainGame(
                 .padding(horizontal = 6.dp, vertical = 4.dp),
             horizontalAlignment = Alignment.CenterHorizontally
         ) {
-            // 1. Slot Machine Frame + Cream Reels + Grand Jackpot Counter (moved slightly down; never cropped if overflowing top)
+            // 1. Slot Machine Frame + Cream Reels + Grand Jackpot Counter (exact original image aspect ratio, never squished or cropped)
             SlotMachineStage(
                 reels = reels,
                 columnStrips = columnStrips,
@@ -772,13 +772,25 @@ private fun SlotMachineStage(
     winningLines: List<PaylineDiagramType>,
     modifier: Modifier = Modifier
 ) {
+    var frameBitmap by remember { mutableStateOf(RemoteBitmapCache.map[MACHINE_FRAME_URL]) }
+
+    LaunchedEffect(MACHINE_FRAME_URL) {
+        if (frameBitmap == null) {
+            frameBitmap = RemoteBitmapCache.load(MACHINE_FRAME_URL)
+        }
+    }
+
+    val imageAspectRatio = frameBitmap?.let { bmp ->
+        if (bmp.height > 0) bmp.width.toFloat() / bmp.height.toFloat() else null
+    } ?: 1f
+
     BoxWithConstraints(
         modifier = modifier,
         contentAlignment = Alignment.BottomCenter
     ) {
         val frameWidth = maxWidth
-        // Keep full comfortable frame height; if taller than 55VH available space, overflows upwards without cropping
-        val frameHeight = maxHeight.coerceAtLeast(295.dp)
+        // Exact original image height based on natural aspect ratio (no squishing; overflows top of 55VH sheet cleanly without cropping)
+        val frameHeight = frameWidth / imageAspectRatio
 
         Box(
             modifier = Modifier
@@ -905,7 +917,7 @@ private fun SlotMachineStage(
                 url = MACHINE_FRAME_URL,
                 contentDescription = "Grand Jackpot Frame",
                 modifier = Modifier.fillMaxSize(),
-                contentScale = ContentScale.FillBounds,
+                contentScale = ContentScale.Fit,
                 placeholderColor = Color.Transparent
             )
 
@@ -1466,7 +1478,7 @@ private fun BetCircleButton(
     }
 }
 
-// Exact RULES Modal matching reference screenshots (Payouts & Paylines tabs)
+// Clean RULES Modal (no left/right corner shining, no bottom diamond, no outer glow)
 @Composable
 private fun RulesModalOverlay(onDismiss: () -> Unit) {
     var selectedTab by remember { mutableStateOf(RulesTab.PAYOUTS) }
@@ -1495,12 +1507,11 @@ private fun RulesModalOverlay(onDismiss: () -> Unit) {
         ) {
             val headerHeightDp = 52.dp
 
-            // Card Background + Gold Frame + Corner Glow Flares + Bottom Center Glowing Diamond
+            // Clean Card Background + Solid Gold Border
             Canvas(modifier = Modifier.fillMaxSize()) {
                 val w = size.width
                 val h = size.height
                 val radius = 18.dp.toPx()
-                val headerY = headerHeightDp.toPx()
 
                 // Deep wine-maroon card body
                 drawRoundRect(
@@ -1512,74 +1523,13 @@ private fun RulesModalOverlay(onDismiss: () -> Unit) {
                     cornerRadius = CornerRadius(radius, radius)
                 )
 
-                // Soft outer golden aura around card
+                // Clean golden border (no shining or flares)
                 drawRoundRect(
-                    color = Color(0x30FFD27D),
-                    topLeft = Offset(0.5.dp.toPx(), 0.5.dp.toPx()),
-                    size = Size(w - 1.dp.toPx(), h - 1.dp.toPx()),
-                    cornerRadius = CornerRadius(radius, radius),
-                    style = Stroke(width = 3.dp.toPx())
-                )
-
-                // Outer golden metallic border
-                drawRoundRect(
-                    brush = Brush.verticalGradient(
-                        0.00f to Color(0xFFFFE5A6),
-                        0.15f to Color(0xFFDAA052),
-                        0.50f to Color(0xFFA87136),
-                        0.86f to Color(0xFFDFA85B),
-                        1.00f to Color(0xFFFFE5A6)
-                    ),
+                    color = Color(0xFFD59B4E),
                     topLeft = Offset(1.dp.toPx(), 1.dp.toPx()),
                     size = Size(w - 2.dp.toPx(), h - 2.dp.toPx()),
                     cornerRadius = CornerRadius(radius, radius),
                     style = Stroke(width = 1.5.dp.toPx())
-                )
-
-                // Left & Right golden corner sparkle flares at header divider junctions
-                val flareRadius = 11.dp.toPx()
-                listOf(Offset(2.dp.toPx(), headerY), Offset(w - 2.dp.toPx(), headerY)).forEach { pt ->
-                    drawCircle(
-                        brush = Brush.radialGradient(
-                            colors = listOf(Color(0xE6FFF4CA), Color(0x66FFBE55), Color.Transparent),
-                            center = pt,
-                            radius = flareRadius
-                        ),
-                        radius = flareRadius,
-                        center = pt
-                    )
-                }
-
-                // Bottom center glowing golden diamond + tiny flanking dots
-                val cx = w / 2f
-                val cy = h - 1.2.dp.toPx()
-                drawCircle(
-                    brush = Brush.radialGradient(
-                        colors = listOf(Color(0xB3FFE9A8), Color.Transparent),
-                        center = Offset(cx, cy),
-                        radius = 12.dp.toPx()
-                    ),
-                    radius = 12.dp.toPx(),
-                    center = Offset(cx, cy)
-                )
-                val d = 4.2.dp.toPx()
-                val diamond = Path().apply {
-                    moveTo(cx, cy - d)
-                    lineTo(cx + d, cy)
-                    lineTo(cx, cy + d)
-                    lineTo(cx - d, cy)
-                    close()
-                }
-                drawPath(path = diamond, color = Color(0xFFFFF0BE))
-                drawCircle(
-                    color = Color(0xFFFFE29A),
-                    radius = 1.5.dp.toPx(),
-                    center = Offset(cx - 10.dp.toPx(), cy)
-                )
-                drawCircle(
-                    color = Color(0xFFFFE29A),
-                    radius = 1.5.dp.toPx(),
-                    center = Offset(cx + 10.dp.toPx(), cy)
                 )
             }
 
@@ -1639,22 +1589,12 @@ private fun RulesModalOverlay(onDismiss: () -> Unit) {
                     }
                 }
 
-                // Glowing Gold Header Divider
+                // Clean Gold Header Divider (no shining)
                 Box(
                     modifier = Modifier
                         .fillMaxWidth()
-                        .height(1.8.dp)
-                        .background(
-                            Brush.horizontalGradient(
-                                listOf(
-                                    Color(0xFFFFF0BF),
-                                    Color(0xFFD89B49),
-                                    Color(0xFFFFF4CC),
-                                    Color(0xFFD89B49),
-                                    Color(0xFFFFF0BF)
-                                )
-                            )
-                        )
+                        .height(1.2.dp)
+                        .background(Color(0xFFD59B4E))
                 )
 
                 // Body Area
