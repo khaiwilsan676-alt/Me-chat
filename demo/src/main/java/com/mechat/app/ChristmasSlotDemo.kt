@@ -1,5 +1,9 @@
 package com.mechat.app
 
+import androidx.compose.animation.core.Animatable
+import androidx.compose.animation.core.CubicBezierEasing
+import androidx.compose.animation.core.FastOutSlowInEasing
+import androidx.compose.animation.core.tween
 import androidx.compose.foundation.Canvas
 import androidx.compose.foundation.background
 import androidx.compose.foundation.border
@@ -54,7 +58,9 @@ import androidx.compose.ui.graphics.StrokeCap
 import androidx.compose.ui.graphics.StrokeJoin
 import androidx.compose.ui.graphics.drawscope.Fill
 import androidx.compose.ui.graphics.drawscope.Stroke
+import androidx.compose.ui.graphics.graphicsLayer
 import androidx.compose.ui.layout.ContentScale
+import androidx.compose.ui.platform.LocalDensity
 import androidx.compose.ui.text.TextStyle
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.style.TextAlign
@@ -66,6 +72,8 @@ import coil.compose.AsyncImage
 import kotlinx.coroutines.delay
 import kotlinx.coroutines.launch
 import java.util.Calendar
+import java.util.Locale
+import kotlin.math.floor
 
 private const val CHRISTMAS_SLOT_BASE_URL =
     "https://raw.githubusercontent.com/khaiwilsan676-alt/khai_dev2/main/public/"
@@ -94,6 +102,9 @@ private const val CHRISTMAS_SLOT_SPIN_BTN_URL =
 private const val CHRISTMAS_SLOT_RULES_BANNER_URL =
     "${CHRISTMAS_SLOT_BASE_URL}IMG_20261228_222711.png"
 
+private const val CHRISTMAS_WALLET_COIN_ICON_URL =
+    "https://raw.githubusercontent.com/khaiwilsan676-alt/Khai-dev/main/public/file_00000000e56882119c217d508b6733dc.png"
+
 private data class ChristmasSlotSymbol(
     val id: String,
     val imageUrl: String,
@@ -109,6 +120,12 @@ private data class ChristmasSpinHistoryItem(
     val win: Int
 )
 
+private data class ChristmasWinLine(
+    val lineNumber: Int,
+    val points: List<Pair<Int, Int>>,
+    val color: Color
+)
+
 private val ChristmasSlotSymbols = listOf(
     ChristmasSlotSymbol("Car", "${CHRISTMAS_SLOT_BASE_URL}IMG_20261228_221815.png", "2.5K", "1K", "500"),
     ChristmasSlotSymbol("Money", "${CHRISTMAS_SLOT_BASE_URL}IMG_20261228_221924.png", "2K", "900", "400"),
@@ -121,16 +138,29 @@ private val ChristmasSlotSymbols = listOf(
     ChristmasSlotSymbol("J", "${CHRISTMAS_SLOT_BASE_URL}IMG_20261228_222246.png", "400", "100", "40")
 )
 
-private val ChristmasPaylines: List<Pair<Int, Set<Pair<Int, Int>>>> = listOf(
-    1 to setOf(1 to 0, 1 to 1, 1 to 2, 1 to 3, 1 to 4),
-    2 to setOf(0 to 0, 0 to 1, 0 to 2, 0 to 3, 0 to 4),
-    3 to setOf(2 to 0, 2 to 1, 2 to 2, 2 to 3, 2 to 4),
-    4 to setOf(0 to 0, 1 to 1, 2 to 2, 1 to 3, 0 to 4),
-    5 to setOf(2 to 0, 1 to 1, 0 to 2, 1 to 3, 2 to 4),
-    6 to setOf(1 to 0, 0 to 1, 0 to 2, 0 to 3, 1 to 4),
-    7 to setOf(1 to 0, 2 to 1, 2 to 2, 2 to 3, 1 to 4),
-    8 to setOf(0 to 0, 0 to 1, 1 to 2, 2 to 3, 2 to 4),
-    9 to setOf(2 to 0, 2 to 1, 1 to 2, 0 to 3, 0 to 4)
+private val ChristmasPaylinePaths: List<Pair<Int, List<Pair<Int, Int>>>> = listOf(
+    1 to listOf(1 to 0, 1 to 1, 1 to 2, 1 to 3, 1 to 4),
+    2 to listOf(0 to 0, 0 to 1, 0 to 2, 0 to 3, 0 to 4),
+    3 to listOf(2 to 0, 2 to 1, 2 to 2, 2 to 3, 2 to 4),
+    4 to listOf(0 to 0, 1 to 1, 2 to 2, 1 to 3, 0 to 4),
+    5 to listOf(2 to 0, 1 to 1, 0 to 2, 1 to 3, 2 to 4),
+    6 to listOf(1 to 0, 0 to 1, 0 to 2, 0 to 3, 1 to 4),
+    7 to listOf(1 to 0, 2 to 1, 2 to 2, 2 to 3, 1 to 4),
+    8 to listOf(0 to 0, 0 to 1, 1 to 2, 2 to 3, 2 to 4),
+    9 to listOf(2 to 0, 2 to 1, 1 to 2, 0 to 3, 0 to 4)
+)
+
+private val ChristmasPaylines: List<Pair<Int, Set<Pair<Int, Int>>>> =
+    ChristmasPaylinePaths.map { (num, coords) -> num to coords.toSet() }
+
+// Win line colors strictly: Green, Orange, Golden, Red, White, Pink
+private val ChristmasWinLineColors = listOf(
+    Color(0xFF2BFF4B), // Green
+    Color(0xFFFF8C1A), // Orange
+    Color(0xFFFFD53D), // Golden
+    Color(0xFFFF2B3A), // Red
+    Color(0xFFFFFFFF), // White
+    Color(0xFFFF4DA6)  // Pink
 )
 
 private fun initialChristmasGrid(): List<List<ChristmasSlotSymbol>> {
@@ -147,6 +177,7 @@ private fun initialChristmasGrid(): List<List<ChristmasSlotSymbol>> {
 private fun formatNowTime(): String {
     val c = Calendar.getInstance()
     return String.format(
+        Locale.US,
         "%02d-%02d %02d:%02d",
         c.get(Calendar.MONTH) + 1,
         c.get(Calendar.DAY_OF_MONTH),
@@ -154,6 +185,9 @@ private fun formatNowTime(): String {
         c.get(Calendar.MINUTE)
     )
 }
+
+private fun formatWalletBalance(value: Int): String =
+    String.format(Locale.US, "%,d", value)
 
 @Composable
 private fun CsGlassTopButton(
@@ -218,6 +252,48 @@ private fun CsGlassTopButton(
             )
         }
         content()
+    }
+}
+
+@Composable
+private fun CsWalletBalancePill(
+    balance: Int,
+    modifier: Modifier = Modifier
+) {
+    val pillShape = RoundedCornerShape(50)
+    Row(
+        modifier = modifier
+            .clip(pillShape)
+            .background(Color.Black.copy(alpha = 0.70f))
+            .border(
+                width = 0.9.dp,
+                color = Color.White.copy(alpha = 0.24f),
+                shape = pillShape
+            )
+            .padding(horizontal = 8.dp, vertical = 3.5.dp),
+        verticalAlignment = Alignment.CenterVertically,
+        horizontalArrangement = Arrangement.spacedBy(5.dp)
+    ) {
+        AsyncImage(
+            model = CHRISTMAS_WALLET_COIN_ICON_URL,
+            contentDescription = "Coins",
+            contentScale = ContentScale.Fit,
+            modifier = Modifier.size(16.dp)
+        )
+        Text(
+            text = formatWalletBalance(balance),
+            color = Color(0xFFFFF4D2),
+            fontSize = 12.sp,
+            fontWeight = FontWeight.ExtraBold,
+            maxLines = 1,
+            style = TextStyle(
+                shadow = Shadow(
+                    color = Color.Black.copy(alpha = 0.8f),
+                    offset = Offset(0f, 1f),
+                    blurRadius = 2f
+                )
+            )
+        )
     }
 }
 
@@ -375,8 +451,119 @@ private fun CsSlotBetBar(
 }
 
 @Composable
+private fun CsReelColumn(
+    colIndex: Int,
+    symbols: List<ChristmasSlotSymbol>,
+    strip: List<ChristmasSlotSymbol>,
+    spinTriggerId: Int,
+    reelBgBrush: Brush,
+    modifier: Modifier = Modifier
+) {
+    val offsetAnim = remember { Animatable(0f) }
+    var activeAnimSpinId by remember { mutableIntStateOf(0) }
+    var settledSpinId by remember { mutableIntStateOf(0) }
+
+    LaunchedEffect(spinTriggerId) {
+        if (spinTriggerId > 0 && strip.size >= 5) {
+            val totalSteps = (strip.size - 5).toFloat()
+            val spinDurationMs = 740 + colIndex * 180
+            offsetAnim.snapTo(0f)
+            activeAnimSpinId = spinTriggerId
+
+            // Smooth downward slot-machine reel roll + slight overshoot + bounce settle
+            offsetAnim.animateTo(
+                targetValue = totalSteps + 0.22f,
+                animationSpec = tween(
+                    durationMillis = spinDurationMs,
+                    easing = CubicBezierEasing(0.20f, 0.0f, 0.14f, 1.0f)
+                )
+            )
+            offsetAnim.animateTo(
+                targetValue = totalSteps,
+                animationSpec = tween(
+                    durationMillis = 130,
+                    easing = FastOutSlowInEasing
+                )
+            )
+            settledSpinId = spinTriggerId
+        }
+    }
+
+    val isShowingSpinStrip = spinTriggerId > 0 && strip.size >= 5 && settledSpinId != spinTriggerId
+
+    BoxWithConstraints(
+        modifier = modifier
+            .background(reelBgBrush)
+            .clipToBounds()
+    ) {
+        if (isShowingSpinStrip) {
+            val cellHeight = maxHeight / 3f
+            val cellHeightPx = with(LocalDensity.current) { cellHeight.toPx() }
+            val currentOffset = if (activeAnimSpinId == spinTriggerId) offsetAnim.value else 0f
+            val totalSteps = (strip.size - 5).coerceAtLeast(1)
+            val floored = floor(currentOffset).toInt()
+            val frac = currentOffset - floored
+            val baseIndex = 1 + totalSteps - floored
+
+            Box(modifier = Modifier.fillMaxSize()) {
+                for (slot in -1..3) {
+                    val symIndex = (baseIndex + slot).coerceIn(0, strip.lastIndex)
+                    val symbol = strip[symIndex]
+                    val yOffsetPx = (slot + frac) * cellHeightPx
+
+                    Box(
+                        modifier = Modifier
+                            .fillMaxWidth()
+                            .height(cellHeight)
+                            .graphicsLayer { translationY = yOffsetPx }
+                            .padding(horizontal = 4.dp, vertical = 3.dp),
+                        contentAlignment = Alignment.Center
+                    ) {
+                        AsyncImage(
+                            model = symbol.imageUrl,
+                            contentDescription = symbol.id,
+                            contentScale = ContentScale.Fit,
+                            modifier = Modifier.fillMaxSize()
+                        )
+                    }
+                }
+            }
+        } else {
+            Column(
+                modifier = Modifier
+                    .fillMaxSize()
+                    .padding(horizontal = 2.dp, vertical = 2.dp),
+                verticalArrangement = Arrangement.SpaceEvenly,
+                horizontalAlignment = Alignment.CenterHorizontally
+            ) {
+                symbols.forEach { symbol ->
+                    Box(
+                        modifier = Modifier
+                            .fillMaxWidth()
+                            .weight(1f)
+                            .padding(2.dp),
+                        contentAlignment = Alignment.Center
+                    ) {
+                        AsyncImage(
+                            model = symbol.imageUrl,
+                            contentDescription = symbol.id,
+                            contentScale = ContentScale.Fit,
+                            modifier = Modifier.fillMaxSize()
+                        )
+                    }
+                }
+            }
+        }
+    }
+}
+
+@Composable
 private fun CsSlotReelGrid(
     columns: List<List<ChristmasSlotSymbol>>,
+    columnStrips: List<List<ChristmasSlotSymbol>>,
+    spinTriggerId: Int,
+    isSpinning: Boolean,
+    winningLines: List<ChristmasWinLine>,
     modifier: Modifier = Modifier
 ) {
     val reelBgBrush = remember {
@@ -401,37 +588,16 @@ private fun CsSlotReelGrid(
     ) {
         Row(modifier = Modifier.fillMaxSize()) {
             columns.forEachIndexed { colIndex, columnSymbols ->
-                Box(
+                CsReelColumn(
+                    colIndex = colIndex,
+                    symbols = columnSymbols,
+                    strip = columnStrips.getOrElse(colIndex) { emptyList() },
+                    spinTriggerId = spinTriggerId,
+                    reelBgBrush = reelBgBrush,
                     modifier = Modifier
                         .weight(1f)
                         .fillMaxHeight()
-                        .background(reelBgBrush)
-                ) {
-                    Column(
-                        modifier = Modifier
-                            .fillMaxSize()
-                            .padding(horizontal = 2.dp, vertical = 2.dp),
-                        verticalArrangement = Arrangement.SpaceEvenly,
-                        horizontalAlignment = Alignment.CenterHorizontally
-                    ) {
-                        columnSymbols.forEach { symbol ->
-                            Box(
-                                modifier = Modifier
-                                    .fillMaxWidth()
-                                    .weight(1f)
-                                    .padding(2.dp),
-                                contentAlignment = Alignment.Center
-                            ) {
-                                AsyncImage(
-                                    model = symbol.imageUrl,
-                                    contentDescription = symbol.id,
-                                    contentScale = ContentScale.Fit,
-                                    modifier = Modifier.fillMaxSize()
-                                )
-                            }
-                        }
-                    }
-                }
+                )
 
                 if (colIndex < columns.lastIndex) {
                     Box(
@@ -458,6 +624,162 @@ private fun CsSlotReelGrid(
                     )
                 )
         )
+
+        // Win Paylines Overlay (Green, Orange, Golden, Red, White, Pink — NO circles on lines)
+        if (winningLines.isNotEmpty() && !isSpinning) {
+            Canvas(
+                modifier = Modifier
+                    .fillMaxSize()
+                    .zIndex(6f)
+            ) {
+                val dividerW = 1.6.dp.toPx()
+                val colWidth = (size.width - dividerW * 4f) / 5f
+                val padY = 2.dp.toPx()
+                val rowHeight = (size.height - padY * 2f) / 3f
+
+                fun cellCenter(row: Int, col: Int): Offset {
+                    val cx = col * (colWidth + dividerW) + colWidth / 2f
+                    val cy = padY + row * rowHeight + rowHeight / 2f
+                    return Offset(cx, cy)
+                }
+
+                winningLines.forEach { winLine ->
+                    if (winLine.points.size < 2) return@forEach
+                    val path = Path().apply {
+                        val first = cellCenter(winLine.points[0].first, winLine.points[0].second)
+                        moveTo(first.x, first.y)
+                        for (i in 1 until winLine.points.size) {
+                            val pt = cellCenter(winLine.points[i].first, winLine.points[i].second)
+                            lineTo(pt.x, pt.y)
+                        }
+                    }
+
+                    // Outer soft neon glow
+                    drawPath(
+                        path = path,
+                        color = winLine.color.copy(alpha = 0.40f),
+                        style = Stroke(
+                            width = 8.dp.toPx(),
+                            cap = StrokeCap.Round,
+                            join = StrokeJoin.Round
+                        )
+                    )
+                    // Main vivid colored win line
+                    drawPath(
+                        path = path,
+                        color = winLine.color,
+                        style = Stroke(
+                            width = 3.8.dp.toPx(),
+                            cap = StrokeCap.Round,
+                            join = StrokeJoin.Round
+                        )
+                    )
+                    // Crisp inner highlight core
+                    drawPath(
+                        path = path,
+                        color = Color.White.copy(alpha = 0.72f),
+                        style = Stroke(
+                            width = 1.3.dp.toPx(),
+                            cap = StrokeCap.Round,
+                            join = StrokeJoin.Round
+                        )
+                    )
+                }
+            }
+        }
+    }
+}
+
+// Glossy 3D Purple Bottom Dock Bar (same style as previous code's bottom bar, in Purple)
+@Composable
+private fun CsPurpleBottomDock(
+    modifier: Modifier = Modifier,
+    content: @Composable BoxScope.() -> Unit
+) {
+    Box(
+        modifier = modifier
+            .shadow(elevation = 8.dp, shape = RoundedCornerShape(16.dp))
+            .clip(RoundedCornerShape(16.dp))
+    ) {
+        Canvas(modifier = Modifier.fillMaxSize()) {
+            val w = size.width
+            val h = size.height
+            val outerCorner = CornerRadius(16.dp.toPx(), 16.dp.toPx())
+            val innerCorner = CornerRadius(13.dp.toPx(), 13.dp.toPx())
+
+            // Outer dark metallic purple chassis
+            drawRoundRect(
+                brush = Brush.verticalGradient(
+                    0.00f to Color(0xFF7B35C9),
+                    0.14f to Color(0xFF4B148C),
+                    0.50f to Color(0xFF2B0759),
+                    0.86f to Color(0xFF3F0F7A),
+                    1.00f to Color(0xFF1A0338)
+                ),
+                cornerRadius = outerCorner
+            )
+
+            // Recessed deep royal-purple tray behind the buttons
+            val inset = 3.dp.toPx()
+            drawRoundRect(
+                brush = Brush.verticalGradient(
+                    0.00f to Color(0xFF1A0438),
+                    0.22f to Color(0xFF300B63),
+                    0.82f to Color(0xFF1E0540),
+                    1.00f to Color(0xFF120229)
+                ),
+                topLeft = Offset(inset, inset),
+                size = Size(w - inset * 2f, h - inset * 2f),
+                cornerRadius = innerCorner
+            )
+
+            // Outer metallic lavender-purple rim border
+            drawRoundRect(
+                brush = Brush.verticalGradient(
+                    0.00f to Color(0xFFD69EFF),
+                    0.18f to Color(0xFF7D38C4),
+                    0.50f to Color(0xFF4D1A85),
+                    0.85f to Color(0xFF9F56E6),
+                    1.00f to Color(0xFF3E126E)
+                ),
+                topLeft = Offset(1.dp.toPx(), 1.dp.toPx()),
+                size = Size(w - 2.dp.toPx(), h - 2.dp.toPx()),
+                cornerRadius = CornerRadius(15.dp.toPx(), 15.dp.toPx()),
+                style = Stroke(width = 1.6.dp.toPx())
+            )
+
+            // Specular bright top rim highlight across the purple bar
+            drawLine(
+                brush = Brush.horizontalGradient(
+                    0.00f to Color.Transparent,
+                    0.12f to Color(0xCCEDD6FF),
+                    0.50f to Color(0xFFF8EEFF),
+                    0.88f to Color(0xCCEDD6FF),
+                    1.00f to Color.Transparent
+                ),
+                start = Offset(w * 0.04f, 1.5.dp.toPx()),
+                end = Offset(w * 0.96f, 1.5.dp.toPx()),
+                strokeWidth = 1.4.dp.toPx(),
+                cap = StrokeCap.Round
+            )
+
+            // Subtle violet bottom rim reflection
+            drawLine(
+                brush = Brush.horizontalGradient(
+                    0.00f to Color.Transparent,
+                    0.20f to Color(0x66A962F0),
+                    0.50f to Color(0x99CA91FF),
+                    0.80f to Color(0x66A962F0),
+                    1.00f to Color.Transparent
+                ),
+                start = Offset(w * 0.08f, h - 1.8.dp.toPx()),
+                end = Offset(w * 0.92f, h - 1.8.dp.toPx()),
+                strokeWidth = 1.1.dp.toPx(),
+                cap = StrokeCap.Round
+            )
+        }
+
+        content()
     }
 }
 
@@ -492,7 +814,6 @@ private fun CsPurplePopupShell(
                     onClick = {}
                 )
         ) {
-            // Outer Purple-Gold Card (Exact 3rd image style, NO bottom tabs)
             Box(
                 modifier = Modifier
                     .fillMaxSize()
@@ -522,7 +843,6 @@ private fun CsPurplePopupShell(
                     )
                     .padding(start = 10.dp, end = 10.dp, top = 30.dp, bottom = 10.dp)
             ) {
-                // Dark Royal Purple Inner Content Container
                 Column(
                     modifier = Modifier
                         .fillMaxSize()
@@ -546,7 +866,6 @@ private fun CsPurplePopupShell(
                 )
             }
 
-            // Top-Right Crisp X Close Button
             Box(
                 modifier = Modifier
                     .align(Alignment.TopEnd)
@@ -593,7 +912,6 @@ private fun CsPurplePopupShell(
                 }
             }
 
-            // Overhanging Ribbon Banner (Public/IMG_20261228_222711.png) + English Title
             Box(
                 modifier = Modifier
                     .align(Alignment.TopCenter)
@@ -837,7 +1155,6 @@ private fun CsRulesPopup(onDismiss: () -> Unit) {
                 .verticalScroll(rememberScrollState()),
             verticalArrangement = Arrangement.spacedBy(12.dp)
         ) {
-            // Section 1: Game Rules (Screenshot 3 - Pure English)
             Column(
                 modifier = Modifier
                     .fillMaxWidth()
@@ -873,7 +1190,6 @@ private fun CsRulesPopup(onDismiss: () -> Unit) {
 
             HorizontalDivider(color = Color(0xFF8C62FF).copy(alpha = 0.45f), thickness = 1.dp)
 
-            // Section 2: Payout Table (Screenshot 1 - Exact Cards & Values)
             val car = ChristmasSlotSymbols[0]
             Box(
                 modifier = Modifier.fillMaxWidth(),
@@ -904,7 +1220,6 @@ private fun CsRulesPopup(onDismiss: () -> Unit) {
 
             HorizontalDivider(color = Color(0xFF8C62FF).copy(alpha = 0.45f), thickness = 1.dp)
 
-            // Section 3: 9 Paylines + Rule Note + Valid/Invalid Examples (Screenshot 2 - Pure English)
             Column(verticalArrangement = Arrangement.spacedBy(6.dp)) {
                 ChristmasPaylines.chunked(3).forEach { rowLines ->
                     Row(
@@ -966,7 +1281,6 @@ private fun CsHistoryPopup(
         bannerTitle = "History",
         onDismiss = onDismiss
     ) {
-        // Table Header
         Row(
             modifier = Modifier
                 .fillMaxWidth()
@@ -1077,6 +1391,9 @@ fun ChristmasSlotDemo(
     var balance by remember { mutableIntStateOf(10_000) }
     var bet by remember { mutableIntStateOf(100) }
     var reelGrid by remember { mutableStateOf(initialChristmasGrid()) }
+    var columnStrips by remember { mutableStateOf<List<List<ChristmasSlotSymbol>>>(emptyList()) }
+    var spinTriggerId by remember { mutableIntStateOf(0) }
+    var winningLines by remember { mutableStateOf<List<ChristmasWinLine>>(emptyList()) }
     var result by remember { mutableStateOf("Tap SPIN to play") }
     var lastWin by remember { mutableIntStateOf(0) }
     var isSpinning by remember { mutableStateOf(false) }
@@ -1091,6 +1408,35 @@ fun ChristmasSlotDemo(
         isLoading = false
     }
 
+    fun findWinningLines(grid: List<List<ChristmasSlotSymbol>>, hadMiddleWin: Boolean): List<ChristmasWinLine> {
+        val matched = mutableListOf<ChristmasWinLine>()
+        ChristmasPaylinePaths.forEachIndexed { idx, (lineNum, coords) ->
+            val lineSymbols = coords.map { (r, c) -> grid[c][r].id }
+            val maxMatch = lineSymbols.groupingBy { it }.eachCount().values.maxOrNull() ?: 0
+            if (maxMatch >= 3) {
+                matched.add(
+                    ChristmasWinLine(
+                        lineNumber = lineNum,
+                        points = coords,
+                        color = ChristmasWinLineColors[idx % ChristmasWinLineColors.size]
+                    )
+                )
+            }
+        }
+        // If middle row won on 2-match fallback and no 3-match line triggered, highlight middle win line
+        if (matched.isEmpty() && hadMiddleWin) {
+            val middleCoords = ChristmasPaylinePaths[0].second
+            matched.add(
+                ChristmasWinLine(
+                    lineNumber = 1,
+                    points = middleCoords,
+                    color = ChristmasWinLineColors[spinTriggerId % ChristmasWinLineColors.size]
+                )
+            )
+        }
+        return matched
+    }
+
     fun spinSlots() {
         if (isSpinning) return
         if (balance < bet) {
@@ -1099,26 +1445,36 @@ fun ChristmasSlotDemo(
         }
         val currentBet = bet
         isSpinning = true
+        winningLines = emptyList()
         balance -= currentBet
         lastWin = 0
 
         scope.launch {
+            val prevGrid = reelGrid
             val finalGrid = List(5) { List(3) { ChristmasSlotSymbols.random() } }
-            val currentGrid = reelGrid.map { it.toMutableList() }.toMutableList()
 
-            for (step in 0 until 14) {
-                for (col in 0 until 5) {
-                    val stopStep = 6 + col * 2
-                    if (step < stopStep) {
-                        currentGrid[col] = MutableList(3) { ChristmasSlotSymbols.random() }
-                    } else if (step == stopStep) {
-                        currentGrid[col] = finalGrid[col].toMutableList()
-                    }
+            // Build downward rolling slot strips for all 5 columns (staggered left-to-right stop)
+            val newStrips = List(5) { col ->
+                val steps = 12 + col * 4
+                buildList {
+                    add(ChristmasSlotSymbols.random()) // top buffer for bounce overshoot
+                    add(finalGrid[col][0])
+                    add(finalGrid[col][1])
+                    add(finalGrid[col][2])
+                    repeat(steps - 3) { add(ChristmasSlotSymbols.random()) }
+                    add(prevGrid[col][0])
+                    add(prevGrid[col][1])
+                    add(prevGrid[col][2])
+                    add(ChristmasSlotSymbols.random()) // bottom buffer
                 }
-                reelGrid = currentGrid.map { it.toList() }
-                delay(55L)
             }
+
+            columnStrips = newStrips
             reelGrid = finalGrid
+            spinTriggerId += 1
+
+            // Wait for all 5 columns to roll downward and bounce-settle
+            delay(1_620L)
 
             val middleRow = finalGrid.map { it[1].id }
             val matches = middleRow.groupingBy { it }.eachCount().values.maxOrNull() ?: 0
@@ -1128,12 +1484,16 @@ fun ChristmasSlotDemo(
                 matches == 2 -> 2
                 else -> 0
             }
-            val win = currentBet * multiplier
+            val detectedLines = findWinningLines(finalGrid, multiplier > 0)
+            val effectiveMultiplier = if (multiplier > 0) multiplier else if (detectedLines.isNotEmpty()) 2 else 0
+            val win = currentBet * effectiveMultiplier
+
             lastWin = win
             balance += win
+            winningLines = if (win > 0) detectedLines else emptyList()
             result = when {
-                multiplier >= 8 -> "🎉 JACKPOT! +$win"
-                multiplier > 0 -> "✨ NICE WIN! +$win"
+                effectiveMultiplier >= 8 -> "🎉 JACKPOT! +$win"
+                effectiveMultiplier > 0 -> "✨ NICE WIN! +$win"
                 else -> "Try again — good luck!"
             }
             spinHistory = (listOf(
@@ -1159,16 +1519,17 @@ fun ChristmasSlotDemo(
             ),
         contentAlignment = Alignment.BottomCenter
     ) {
+        // Decreased top curve (applies cleanly to both Loading and Main screen)
         Surface(
             modifier = Modifier
                 .fillMaxWidth()
-                .fillMaxHeight(0.60f)
+                .fillMaxHeight(0.80f)
                 .clickable(
                     interactionSource = remember { MutableInteractionSource() },
                     indication = null,
                     onClick = {}
                 ),
-            shape = RoundedCornerShape(topStart = 24.dp, topEnd = 24.dp),
+            shape = RoundedCornerShape(topStart = 10.dp, topEnd = 10.dp),
             color = Color(0xFF14070B)
         ) {
             Box(modifier = Modifier.fillMaxSize()) {
@@ -1219,7 +1580,7 @@ fun ChristmasSlotDemo(
                         Box(
                             modifier = Modifier
                                 .fillMaxWidth()
-                                .padding(bottom = 2.dp)
+                                .padding(bottom = 4.dp)
                         ) {
                             // Left Icons: Sound/Mute + Rules (?)
                             Row(
@@ -1365,7 +1726,7 @@ fun ChristmasSlotDemo(
                             }
                         }
 
-                        // Slot Top Frame + Slot Main Frame (Bilkul Join + Middle 5x3 Slot + -, 100, +)
+                        // Slot Top Frame + Slot Main Frame (Exact Same Full Width & Joined)
                         Column(
                             modifier = Modifier
                                 .fillMaxWidth()
@@ -1377,8 +1738,7 @@ fun ChristmasSlotDemo(
                             AsyncImage(
                                 model = CHRISTMAS_SLOT_TOP_FRAME_URL,
                                 contentDescription = "Slot Top Frame",
-                                contentScale = ContentScale.Fit,
-                                alignment = Alignment.BottomCenter,
+                                contentScale = ContentScale.FillBounds,
                                 modifier = Modifier
                                     .fillMaxWidth()
                                     .weight(0.24f)
@@ -1394,18 +1754,22 @@ fun ChristmasSlotDemo(
                                 val frameW = maxWidth
                                 val frameH = maxHeight
 
-                                // 5x3 Golden Cylinder Reels
+                                // 5x3 Golden Cylinder Reels with downward spin animation & colored win lines
                                 CsSlotReelGrid(
                                     columns = reelGrid,
+                                    columnStrips = columnStrips,
+                                    spinTriggerId = spinTriggerId,
+                                    isSpinning = isSpinning,
+                                    winningLines = winningLines,
                                     modifier = Modifier
                                         .align(Alignment.TopCenter)
                                         .padding(
-                                            top = frameH * 0.04f,
-                                            start = frameW * 0.085f,
-                                            end = frameW * 0.085f
+                                            top = frameH * 0.035f,
+                                            start = frameW * 0.042f,
+                                            end = frameW * 0.042f
                                         )
                                         .fillMaxWidth()
-                                        .height(frameH * 0.65f)
+                                        .height(frameH * 0.66f)
                                 )
 
                                 // Main Frame image
@@ -1416,7 +1780,7 @@ fun ChristmasSlotDemo(
                                     modifier = Modifier.fillMaxSize()
                                 )
 
-                                // [ - ] [ 100 ] [ + ] Bet Bar
+                                // [ - ] [ 100 ] [ + ] Bet Bar (+6dp upar shift)
                                 CsSlotBetBar(
                                     bet = bet,
                                     onDecrease = {
@@ -1427,71 +1791,87 @@ fun ChristmasSlotDemo(
                                     },
                                     modifier = Modifier
                                         .align(Alignment.BottomCenter)
-                                        .padding(bottom = frameH * 0.075f)
+                                        .padding(bottom = frameH * 0.075f + 6.dp)
                                 )
                             }
                         }
 
-                        // Bottom Controls: Max Button | Middle Win | Spin Button
-                        Row(
+                        // Glossy 3D Purple Bottom Dock Bar wrapping Max Button | Middle Win | Spin Button
+                        CsPurpleBottomDock(
                             modifier = Modifier
                                 .fillMaxWidth()
-                                .padding(horizontal = 10.dp, vertical = 2.dp),
-                            horizontalArrangement = Arrangement.spacedBy(8.dp),
-                            verticalAlignment = Alignment.CenterVertically
+                                .padding(horizontal = 6.dp, vertical = 2.dp)
+                                .height(68.dp)
                         ) {
-                            AsyncImage(
-                                model = CHRISTMAS_SLOT_MAX_BTN_URL,
-                                contentDescription = "Max Bet Button",
-                                contentScale = ContentScale.Fit,
+                            Row(
                                 modifier = Modifier
-                                    .weight(1f)
-                                    .height(52.dp)
-                                    .clickable(
-                                        interactionSource = remember { MutableInteractionSource() },
-                                        indication = null
-                                    ) {
-                                        if (!isSpinning) bet = 1_000
-                                    }
-                            )
-
-                            Box(
-                                modifier = Modifier
-                                    .weight(1.3f)
-                                    .height(52.dp),
-                                contentAlignment = Alignment.Center
+                                    .fillMaxSize()
+                                    .padding(horizontal = 6.dp, vertical = 4.dp),
+                                horizontalArrangement = Arrangement.spacedBy(0.dp),
+                                verticalAlignment = Alignment.CenterVertically
                             ) {
                                 AsyncImage(
-                                    model = CHRISTMAS_SLOT_MIDDLE_WIN_URL,
-                                    contentDescription = "Middle Win",
-                                    contentScale = ContentScale.Fit,
-                                    modifier = Modifier.fillMaxSize()
+                                    model = CHRISTMAS_SLOT_MAX_BTN_URL,
+                                    contentDescription = "Max Bet Button",
+                                    contentScale = ContentScale.FillBounds,
+                                    modifier = Modifier
+                                        .weight(0.95f)
+                                        .height(54.dp)
+                                        .clickable(
+                                            interactionSource = remember { MutableInteractionSource() },
+                                            indication = null
+                                        ) {
+                                            if (!isSpinning) bet = 1_000
+                                        }
+                                )
+
+                                Box(
+                                    modifier = Modifier
+                                        .weight(1.85f)
+                                        .height(54.dp),
+                                    contentAlignment = Alignment.Center
+                                ) {
+                                    AsyncImage(
+                                        model = CHRISTMAS_SLOT_MIDDLE_WIN_URL,
+                                        contentDescription = "Middle Win",
+                                        contentScale = ContentScale.FillBounds,
+                                        modifier = Modifier.fillMaxSize()
+                                    )
+                                }
+
+                                AsyncImage(
+                                    model = CHRISTMAS_SLOT_SPIN_BTN_URL,
+                                    contentDescription = "Spin Button",
+                                    contentScale = ContentScale.FillBounds,
+                                    modifier = Modifier
+                                        .weight(1.05f)
+                                        .height(60.dp)
+                                        .clickable(
+                                            interactionSource = remember { MutableInteractionSource() },
+                                            indication = null
+                                        ) {
+                                            spinSlots()
+                                        }
                                 )
                             }
-
-                            AsyncImage(
-                                model = CHRISTMAS_SLOT_SPIN_BTN_URL,
-                                contentDescription = "Spin Button",
-                                contentScale = ContentScale.Fit,
-                                modifier = Modifier
-                                    .weight(1.1f)
-                                    .height(58.dp)
-                                    .clickable(
-                                        interactionSource = remember { MutableInteractionSource() },
-                                        indication = null
-                                    ) {
-                                        spinSlots()
-                                    }
-                            )
                         }
                     }
+
+                    // Black/70 Wallet Balance Pill directly below Speaker icon (overlaid without shifting any position)
+                    CsWalletBalancePill(
+                        balance = balance,
+                        modifier = Modifier
+                            .align(Alignment.TopStart)
+                            .padding(start = 8.dp, top = 40.dp)
+                            .zIndex(15f)
+                    )
 
                     // Rules Popup (? icon click par)
                     if (rulesOpen) {
                         CsRulesPopup(onDismiss = { rulesOpen = false })
                     }
 
-                    // History Popup (3-line icon click par, exact 3rd image style)
+                    // History Popup (3-line icon click par)
                     if (historyOpen) {
                         CsHistoryPopup(
                             history = spinHistory,
