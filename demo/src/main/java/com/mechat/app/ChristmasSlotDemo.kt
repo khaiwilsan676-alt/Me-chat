@@ -26,6 +26,7 @@ import androidx.compose.foundation.layout.offset
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.width
+import androidx.compose.foundation.layout.wrapContentHeight
 import androidx.compose.foundation.lazy.LazyColumn
 import androidx.compose.foundation.lazy.items
 import androidx.compose.foundation.rememberScrollState
@@ -37,6 +38,7 @@ import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
+import androidx.compose.runtime.mutableFloatStateOf
 import androidx.compose.runtime.mutableIntStateOf
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
@@ -654,7 +656,6 @@ private fun CsSlotReelGrid(
                         }
                     }
 
-                    // Outer soft neon glow
                     drawPath(
                         path = path,
                         color = winLine.color.copy(alpha = 0.40f),
@@ -664,7 +665,6 @@ private fun CsSlotReelGrid(
                             join = StrokeJoin.Round
                         )
                     )
-                    // Main vivid colored win line
                     drawPath(
                         path = path,
                         color = winLine.color,
@@ -674,7 +674,6 @@ private fun CsSlotReelGrid(
                             join = StrokeJoin.Round
                         )
                     )
-                    // Crisp inner highlight core
                     drawPath(
                         path = path,
                         color = Color.White.copy(alpha = 0.72f),
@@ -690,7 +689,7 @@ private fun CsSlotReelGrid(
     }
 }
 
-// Glossy 3D Purple Bottom Dock Bar (same style as previous code's bottom bar, in Purple)
+// Glossy 3D Purple Bottom Dock Bar (wraps natural un-stretched buttons cleanly)
 @Composable
 private fun CsPurpleBottomDock(
     modifier: Modifier = Modifier,
@@ -701,13 +700,12 @@ private fun CsPurpleBottomDock(
             .shadow(elevation = 8.dp, shape = RoundedCornerShape(16.dp))
             .clip(RoundedCornerShape(16.dp))
     ) {
-        Canvas(modifier = Modifier.fillMaxSize()) {
+        Canvas(modifier = Modifier.matchParentSize()) {
             val w = size.width
             val h = size.height
             val outerCorner = CornerRadius(16.dp.toPx(), 16.dp.toPx())
             val innerCorner = CornerRadius(13.dp.toPx(), 13.dp.toPx())
 
-            // Outer dark metallic purple chassis
             drawRoundRect(
                 brush = Brush.verticalGradient(
                     0.00f to Color(0xFF7B35C9),
@@ -719,7 +717,6 @@ private fun CsPurpleBottomDock(
                 cornerRadius = outerCorner
             )
 
-            // Recessed deep royal-purple tray behind the buttons
             val inset = 3.dp.toPx()
             drawRoundRect(
                 brush = Brush.verticalGradient(
@@ -733,7 +730,6 @@ private fun CsPurpleBottomDock(
                 cornerRadius = innerCorner
             )
 
-            // Outer metallic lavender-purple rim border
             drawRoundRect(
                 brush = Brush.verticalGradient(
                     0.00f to Color(0xFFD69EFF),
@@ -748,7 +744,6 @@ private fun CsPurpleBottomDock(
                 style = Stroke(width = 1.6.dp.toPx())
             )
 
-            // Specular bright top rim highlight across the purple bar
             drawLine(
                 brush = Brush.horizontalGradient(
                     0.00f to Color.Transparent,
@@ -763,7 +758,6 @@ private fun CsPurpleBottomDock(
                 cap = StrokeCap.Round
             )
 
-            // Subtle violet bottom rim reflection
             drawLine(
                 brush = Brush.horizontalGradient(
                     0.00f to Color.Transparent,
@@ -783,6 +777,7 @@ private fun CsPurpleBottomDock(
     }
 }
 
+// Compact centered card for Rules & History (NOT stretched tall)
 @Composable
 private fun CsPurplePopupShell(
     bannerTitle: String,
@@ -802,12 +797,13 @@ private fun CsPurplePopupShell(
                 indication = null,
                 onClick = onDismiss
             )
-            .padding(horizontal = 12.dp, vertical = 10.dp),
+            .padding(horizontal = 14.dp, vertical = 14.dp),
         contentAlignment = Alignment.Center
     ) {
         Box(
             modifier = Modifier
-                .fillMaxSize()
+                .fillMaxWidth(0.92f)
+                .fillMaxHeight(0.54f)
                 .clickable(
                     interactionSource = remember { MutableInteractionSource() },
                     indication = null,
@@ -841,7 +837,7 @@ private fun CsPurplePopupShell(
                         ),
                         shape = outerShape
                     )
-                    .padding(start = 10.dp, end = 10.dp, top = 30.dp, bottom = 10.dp)
+                    .padding(start = 10.dp, end = 10.dp, top = 28.dp, bottom = 10.dp)
             ) {
                 Column(
                     modifier = Modifier
@@ -915,8 +911,8 @@ private fun CsPurplePopupShell(
             Box(
                 modifier = Modifier
                     .align(Alignment.TopCenter)
-                    .width(210.dp)
-                    .height(44.dp),
+                    .width(200.dp)
+                    .height(42.dp),
                 contentAlignment = Alignment.Center
             ) {
                 AsyncImage(
@@ -928,7 +924,7 @@ private fun CsPurplePopupShell(
                 Text(
                     text = bannerTitle,
                     color = Color(0xFFFFE57F),
-                    fontSize = 18.sp,
+                    fontSize = 17.sp,
                     fontWeight = FontWeight.ExtraBold,
                     modifier = Modifier.offset(y = (-2).dp),
                     style = TextStyle(
@@ -1403,6 +1399,13 @@ fun ChristmasSlotDemo(
     var historyOpen by remember { mutableStateOf(false) }
     var spinHistory by remember { mutableStateOf<List<ChristmasSpinHistoryItem>>(emptyList()) }
 
+    // Natural image aspect ratios (updated automatically from loaded images so ZERO stretching occurs)
+    var topFrameRatio by remember { mutableFloatStateOf(3.10f) }
+    var mainFrameRatio by remember { mutableFloatStateOf(1.18f) }
+    var maxBtnRatio by remember { mutableFloatStateOf(1.65f) }
+    var midWinRatio by remember { mutableFloatStateOf(3.25f) }
+    var spinBtnRatio by remember { mutableFloatStateOf(1.75f) }
+
     LaunchedEffect(Unit) {
         delay(1500L)
         isLoading = false
@@ -1423,7 +1426,6 @@ fun ChristmasSlotDemo(
                 )
             }
         }
-        // If middle row won on 2-match fallback and no 3-match line triggered, highlight middle win line
         if (matched.isEmpty() && hadMiddleWin) {
             val middleCoords = ChristmasPaylinePaths[0].second
             matched.add(
@@ -1726,97 +1728,121 @@ fun ChristmasSlotDemo(
                             }
                         }
 
-                        // Slot Top Frame + Slot Main Frame (Exact Same Full Width & Joined)
-                        Column(
+                        // Slot Top Frame + Slot Main Frame at EXACT original natural proportions (NEVER stretched to 80vh)
+                        BoxWithConstraints(
                             modifier = Modifier
                                 .fillMaxWidth()
                                 .weight(1f)
                                 .padding(horizontal = 6.dp),
-                            horizontalAlignment = Alignment.CenterHorizontally,
-                            verticalArrangement = Arrangement.Center
+                            contentAlignment = Alignment.Center
                         ) {
-                            AsyncImage(
-                                model = CHRISTMAS_SLOT_TOP_FRAME_URL,
-                                contentDescription = "Slot Top Frame",
-                                contentScale = ContentScale.FillBounds,
-                                modifier = Modifier
-                                    .fillMaxWidth()
-                                    .weight(0.24f)
-                            )
+                            val combinedHeightPerWidth = (1f / topFrameRatio) + (1f / mainFrameRatio)
+                            val machineW = minOf(maxWidth, maxHeight / combinedHeightPerWidth)
+                            val topFrameH = machineW / topFrameRatio
+                            val mainFrameH = machineW / mainFrameRatio
 
-                            BoxWithConstraints(
-                                modifier = Modifier
-                                    .fillMaxWidth()
-                                    .weight(0.76f)
-                                    .offset(y = (-1).dp),
-                                contentAlignment = Alignment.TopCenter
+                            Column(
+                                modifier = Modifier.width(machineW),
+                                horizontalAlignment = Alignment.CenterHorizontally
                             ) {
-                                val frameW = maxWidth
-                                val frameH = maxHeight
-
-                                // 5x3 Golden Cylinder Reels with downward spin animation & colored win lines
-                                CsSlotReelGrid(
-                                    columns = reelGrid,
-                                    columnStrips = columnStrips,
-                                    spinTriggerId = spinTriggerId,
-                                    isSpinning = isSpinning,
-                                    winningLines = winningLines,
-                                    modifier = Modifier
-                                        .align(Alignment.TopCenter)
-                                        .padding(
-                                            top = frameH * 0.035f,
-                                            start = frameW * 0.042f,
-                                            end = frameW * 0.042f
-                                        )
-                                        .fillMaxWidth()
-                                        .height(frameH * 0.66f)
-                                )
-
-                                // Main Frame image
                                 AsyncImage(
-                                    model = CHRISTMAS_SLOT_MAIN_FRAME_URL,
-                                    contentDescription = "Slot Main Frame",
-                                    contentScale = ContentScale.FillBounds,
-                                    modifier = Modifier.fillMaxSize()
-                                )
-
-                                // [ - ] [ 100 ] [ + ] Bet Bar (+6dp upar shift)
-                                CsSlotBetBar(
-                                    bet = bet,
-                                    onDecrease = {
-                                        if (!isSpinning) bet = (bet - 100).coerceAtLeast(100)
-                                    },
-                                    onIncrease = {
-                                        if (!isSpinning) bet = (bet + 100).coerceAtMost(1_000)
+                                    model = CHRISTMAS_SLOT_TOP_FRAME_URL,
+                                    contentDescription = "Slot Top Frame",
+                                    contentScale = ContentScale.Fit,
+                                    onSuccess = { state ->
+                                        val s = state.painter.intrinsicSize
+                                        if (s != Size.Unspecified && s.width > 0f && s.height > 0f && s.width.isFinite() && s.height.isFinite()) {
+                                            topFrameRatio = (s.width / s.height).coerceIn(0.5f, 8f)
+                                        }
                                     },
                                     modifier = Modifier
-                                        .align(Alignment.BottomCenter)
-                                        .padding(bottom = frameH * 0.075f + 6.dp)
+                                        .width(machineW)
+                                        .height(topFrameH)
                                 )
+
+                                Box(
+                                    modifier = Modifier
+                                        .width(machineW)
+                                        .height(mainFrameH)
+                                        .offset(y = (-1).dp),
+                                    contentAlignment = Alignment.TopCenter
+                                ) {
+                                    // 5x3 Golden Cylinder Reels with downward spin animation & colored win lines
+                                    CsSlotReelGrid(
+                                        columns = reelGrid,
+                                        columnStrips = columnStrips,
+                                        spinTriggerId = spinTriggerId,
+                                        isSpinning = isSpinning,
+                                        winningLines = winningLines,
+                                        modifier = Modifier
+                                            .align(Alignment.TopCenter)
+                                            .padding(
+                                                top = mainFrameH * 0.035f,
+                                                start = machineW * 0.042f,
+                                                end = machineW * 0.042f
+                                            )
+                                            .fillMaxWidth()
+                                            .height(mainFrameH * 0.66f)
+                                    )
+
+                                    // Main Frame image (100% natural un-stretched proportions)
+                                    AsyncImage(
+                                        model = CHRISTMAS_SLOT_MAIN_FRAME_URL,
+                                        contentDescription = "Slot Main Frame",
+                                        contentScale = ContentScale.Fit,
+                                        onSuccess = { state ->
+                                            val s = state.painter.intrinsicSize
+                                            if (s != Size.Unspecified && s.width > 0f && s.height > 0f && s.width.isFinite() && s.height.isFinite()) {
+                                                mainFrameRatio = (s.width / s.height).coerceIn(0.4f, 4f)
+                                            }
+                                        },
+                                        modifier = Modifier.fillMaxSize()
+                                    )
+
+                                    // [ - ] [ 100 ] [ + ] Bet Bar (+6dp upar shift)
+                                    CsSlotBetBar(
+                                        bet = bet,
+                                        onDecrease = {
+                                            if (!isSpinning) bet = (bet - 100).coerceAtLeast(100)
+                                        },
+                                        onIncrease = {
+                                            if (!isSpinning) bet = (bet + 100).coerceAtMost(1_000)
+                                        },
+                                        modifier = Modifier
+                                            .align(Alignment.BottomCenter)
+                                            .padding(bottom = mainFrameH * 0.075f + 6.dp)
+                                    )
+                                }
                             }
                         }
 
-                        // Glossy 3D Purple Bottom Dock Bar wrapping Max Button | Middle Win | Spin Button
+                        // Glossy 3D Purple Bottom Dock Bar wrapping natural un-stretched Max | Middle Win | Spin buttons
                         CsPurpleBottomDock(
                             modifier = Modifier
                                 .fillMaxWidth()
                                 .padding(horizontal = 6.dp, vertical = 2.dp)
-                                .height(68.dp)
+                                .wrapContentHeight()
                         ) {
                             Row(
                                 modifier = Modifier
-                                    .fillMaxSize()
-                                    .padding(horizontal = 6.dp, vertical = 4.dp),
+                                    .fillMaxWidth()
+                                    .padding(horizontal = 6.dp, vertical = 5.dp),
                                 horizontalArrangement = Arrangement.spacedBy(0.dp),
                                 verticalAlignment = Alignment.CenterVertically
                             ) {
                                 AsyncImage(
                                     model = CHRISTMAS_SLOT_MAX_BTN_URL,
                                     contentDescription = "Max Bet Button",
-                                    contentScale = ContentScale.FillBounds,
+                                    contentScale = ContentScale.Fit,
+                                    onSuccess = { state ->
+                                        val s = state.painter.intrinsicSize
+                                        if (s != Size.Unspecified && s.width > 0f && s.height > 0f && s.width.isFinite() && s.height.isFinite()) {
+                                            maxBtnRatio = (s.width / s.height).coerceIn(0.5f, 5f)
+                                        }
+                                    },
                                     modifier = Modifier
-                                        .weight(0.95f)
-                                        .height(54.dp)
+                                        .weight(maxBtnRatio)
+                                        .aspectRatio(maxBtnRatio)
                                         .clickable(
                                             interactionSource = remember { MutableInteractionSource() },
                                             indication = null
@@ -1827,14 +1853,20 @@ fun ChristmasSlotDemo(
 
                                 Box(
                                     modifier = Modifier
-                                        .weight(1.85f)
-                                        .height(54.dp),
+                                        .weight(midWinRatio)
+                                        .aspectRatio(midWinRatio),
                                     contentAlignment = Alignment.Center
                                 ) {
                                     AsyncImage(
                                         model = CHRISTMAS_SLOT_MIDDLE_WIN_URL,
                                         contentDescription = "Middle Win",
-                                        contentScale = ContentScale.FillBounds,
+                                        contentScale = ContentScale.Fit,
+                                        onSuccess = { state ->
+                                            val s = state.painter.intrinsicSize
+                                            if (s != Size.Unspecified && s.width > 0f && s.height > 0f && s.width.isFinite() && s.height.isFinite()) {
+                                                midWinRatio = (s.width / s.height).coerceIn(0.8f, 8f)
+                                            }
+                                        },
                                         modifier = Modifier.fillMaxSize()
                                     )
                                 }
@@ -1842,10 +1874,16 @@ fun ChristmasSlotDemo(
                                 AsyncImage(
                                     model = CHRISTMAS_SLOT_SPIN_BTN_URL,
                                     contentDescription = "Spin Button",
-                                    contentScale = ContentScale.FillBounds,
+                                    contentScale = ContentScale.Fit,
+                                    onSuccess = { state ->
+                                        val s = state.painter.intrinsicSize
+                                        if (s != Size.Unspecified && s.width > 0f && s.height > 0f && s.width.isFinite() && s.height.isFinite()) {
+                                            spinBtnRatio = (s.width / s.height).coerceIn(0.5f, 5f)
+                                        }
+                                    },
                                     modifier = Modifier
-                                        .weight(1.05f)
-                                        .height(60.dp)
+                                        .weight(spinBtnRatio)
+                                        .aspectRatio(spinBtnRatio)
                                         .clickable(
                                             interactionSource = remember { MutableInteractionSource() },
                                             indication = null
