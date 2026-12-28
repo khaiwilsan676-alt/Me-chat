@@ -1,7 +1,11 @@
 package com.mechat.app
 
 import android.graphics.BitmapFactory
+import androidx.compose.animation.core.Animatable
+import androidx.compose.animation.core.CubicBezierEasing
+import androidx.compose.animation.core.FastOutSlowInEasing
 import androidx.compose.animation.core.animateFloatAsState
+import androidx.compose.animation.core.tween
 import androidx.compose.foundation.Canvas
 import androidx.compose.foundation.Image
 import androidx.compose.foundation.background
@@ -47,6 +51,7 @@ import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
+import androidx.compose.ui.draw.clipToBounds
 import androidx.compose.ui.draw.scale
 import androidx.compose.ui.draw.shadow
 import androidx.compose.ui.geometry.CornerRadius
@@ -61,7 +66,9 @@ import androidx.compose.ui.graphics.StrokeCap
 import androidx.compose.ui.graphics.StrokeJoin
 import androidx.compose.ui.graphics.asImageBitmap
 import androidx.compose.ui.graphics.drawscope.Stroke
+import androidx.compose.ui.graphics.graphicsLayer
 import androidx.compose.ui.layout.ContentScale
+import androidx.compose.ui.platform.LocalDensity
 import androidx.compose.ui.text.TextStyle
 import androidx.compose.ui.text.font.FontFamily
 import androidx.compose.ui.text.font.FontWeight
@@ -82,6 +89,7 @@ import java.net.HttpURLConnection
 import java.net.URL
 import java.util.Locale
 import java.util.concurrent.ConcurrentHashMap
+import kotlin.math.floor
 import kotlin.math.roundToLong
 import kotlin.random.Random
 
@@ -169,6 +177,12 @@ private data class RankingItem(
     val rank: Int,
     val name: String,
     val prize: Long
+)
+
+private data class WinEvaluation(
+    val totalWin: Long,
+    val winningCells: Set<Pair<Int, Int>>,
+    val winningLines: List<PaylineDiagramType>
 )
 
 private object RemoteBitmapCache {
@@ -274,9 +288,9 @@ fun DemoGamingAndEventsPage(onBack: () -> Unit = {}) {
                             RemoteImage(
                                 url = GRAND_JACKPOT_LOGO_URL,
                                 contentDescription = "Grand Jackpot",
-                                modifier = Modifier
-                                    .size(54.dp)
-                                    .clip(RoundedCornerShape(12.dp))
+                                modifier = Modifier.size(54.dp),
+                                contentScale = ContentScale.Fit,
+                                placeholderColor = Color.Transparent
                             )
                             Spacer(modifier = Modifier.height(6.dp))
                             Text(
@@ -321,13 +335,14 @@ fun DemoGamingAndEventsPage(onBack: () -> Unit = {}) {
                         contentScale = ContentScale.Crop
                     )
 
-                    if (isGameLoading) {
-                        Box(
-                            modifier = Modifier
-                                .fillMaxSize()
-                                .background(Color.Black.copy(alpha = 0.42f))
-                        )
+                    // Dimmed background theme overlay
+                    Box(
+                        modifier = Modifier
+                            .fillMaxSize()
+                            .background(Color.Black.copy(alpha = 0.45f))
+                    )
 
+                    if (isGameLoading) {
                         Column(
                             modifier = Modifier.align(Alignment.Center),
                             horizontalAlignment = Alignment.CenterHorizontally
@@ -335,9 +350,9 @@ fun DemoGamingAndEventsPage(onBack: () -> Unit = {}) {
                             RemoteImage(
                                 url = GRAND_JACKPOT_LOGO_URL,
                                 contentDescription = "Grand Jackpot Logo",
-                                modifier = Modifier
-                                    .size(112.dp)
-                                    .clip(RoundedCornerShape(22.dp))
+                                modifier = Modifier.size(112.dp),
+                                contentScale = ContentScale.Fit,
+                                placeholderColor = Color.Transparent
                             )
                             Spacer(modifier = Modifier.height(12.dp))
                             Text(
@@ -386,6 +401,9 @@ private fun GrandJackpotMainGame(
         )
     }
 
+    var spinTriggerId by remember { mutableIntStateOf(0) }
+    var columnStrips by remember { mutableStateOf<List<List<SlotSymbol>>>(emptyList()) }
+
     var jackpotAmount by remember { mutableLongStateOf(580_447L) }
     var balance by remember { mutableLongStateOf(303_000L) }
     var betIndex by remember { mutableIntStateOf(1) } // 200 default
@@ -393,6 +411,7 @@ private fun GrandJackpotMainGame(
     var isSpinning by remember { mutableStateOf(false) }
     var lastWinAmount by remember { mutableLongStateOf(0L) }
     var winningCells by remember { mutableStateOf<Set<Pair<Int, Int>>>(emptySet()) }
+    var winningLines by remember { mutableStateOf<List<PaylineDiagramType>>(emptyList()) }
     var activePopup by remember { mutableStateOf(GamePopup.NONE) }
 
     val historyList = remember { mutableStateListOf<SpinHistoryItem>() }
@@ -419,27 +438,29 @@ private fun GrandJackpotMainGame(
         }
     }
 
-    fun evaluateWin(grid: List<List<SlotSymbol>>, bet: Long): Pair<Long, Set<Pair<Int, Int>>> {
+    fun evaluateWin(grid: List<List<SlotSymbol>>, bet: Long): WinEvaluation {
         val lines = listOf(
-            listOf(0 to 0, 0 to 1, 0 to 2), // TOP
-            listOf(1 to 0, 1 to 1, 1 to 2), // MIDDLE
-            listOf(2 to 0, 2 to 1, 2 to 2), // BOTTOM
-            listOf(0 to 0, 1 to 1, 2 to 2), // DIAG ↘
-            listOf(2 to 0, 1 to 1, 0 to 2)  // DIAG ↗
+            PaylineDiagramType.TOP to listOf(0 to 0, 0 to 1, 0 to 2),
+            PaylineDiagramType.MIDDLE to listOf(1 to 0, 1 to 1, 1 to 2),
+            PaylineDiagramType.BOTTOM to listOf(2 to 0, 2 to 1, 2 to 2),
+            PaylineDiagramType.DIAG_DOWN to listOf(0 to 0, 1 to 1, 2 to 2),
+            PaylineDiagramType.DIAG_UP to listOf(2 to 0, 1 to 1, 0 to 2)
         )
         var totalWin = 0L
         val winCoords = mutableSetOf<Pair<Int, Int>>()
+        val matchedLines = mutableListOf<PaylineDiagramType>()
 
-        lines.forEach { line ->
+        lines.forEach { (lineType, line) ->
             val first = grid[line[0].first][line[0].second]
             val second = grid[line[1].first][line[1].second]
             val third = grid[line[2].first][line[2].second]
             if (first == second && second == third) {
                 totalWin += (bet * first.multiplier).roundToLong()
                 winCoords.addAll(line)
+                matchedLines.add(lineType)
             }
         }
-        return totalWin to winCoords
+        return WinEvaluation(totalWin, winCoords, matchedLines)
     }
 
     fun triggerSpin() {
@@ -453,38 +474,53 @@ private fun GrandJackpotMainGame(
             isSpinning = true
             lastWinAmount = 0L
             winningCells = emptySet()
+            winningLines = emptyList()
             balance -= currentBet
             jackpotAmount += (currentBet / 10L).coerceAtLeast(15L)
 
+            val prevGrid = reels
             val finalGrid = List(3) { List(3) { pickWeightedSymbol() } }
-            val lockedCols = booleanArrayOf(false, false, false)
 
-            repeat(15) { step ->
-                if (step == 8) lockedCols[0] = true
-                if (step == 11) lockedCols[1] = true
-                if (step == 14) lockedCols[2] = true
-
-                reels = List(3) { row ->
-                    List(3) { col ->
-                        if (lockedCols[col]) finalGrid[row][col] else pickWeightedSymbol()
-                    }
+            // Build downward spinning strips for each column (staggered stop: col 0 -> col 1 -> col 2)
+            val newStrips = List(3) { col ->
+                val steps = when (col) {
+                    0 -> 14
+                    1 -> 20
+                    else -> 26
                 }
-                delay(65)
+                buildList {
+                    add(pickWeightedSymbol()) // top buffer for bounce overshoot
+                    add(finalGrid[0][col])
+                    add(finalGrid[1][col])
+                    add(finalGrid[2][col])
+                    repeat(steps - 3) { add(pickWeightedSymbol()) }
+                    add(prevGrid[0][col])
+                    add(prevGrid[1][col])
+                    add(prevGrid[2][col])
+                    add(pickWeightedSymbol()) // bottom buffer
+                }
             }
 
+            columnStrips = newStrips
             reels = finalGrid
-            val (win, coords) = evaluateWin(finalGrid, currentBet)
-            if (win > 0L) {
-                balance += win
-                lastWinAmount = win
-                winningCells = coords
+            spinTriggerId += 1
+
+            // Wait for all 3 columns to complete downward spin + bounce settle
+            delay(1_620)
+
+            val evaluation = evaluateWin(finalGrid, currentBet)
+            if (evaluation.totalWin > 0L) {
+                balance += evaluation.totalWin
+                lastWinAmount = evaluation.totalWin
+                winningCells = evaluation.winningCells
+                winningLines = evaluation.winningLines
             }
 
             historyList.add(
                 0,
                 SpinHistoryItem(
                     bet = currentBet,
-                    win = win,
+                    win = evaluation.totalWin,
                     middleRow = finalGrid[1]
                 )
             )
@@ -516,21 +552,24 @@ private fun GrandJackpotMainGame(
                 .padding(horizontal = 6.dp, vertical = 4.dp),
             horizontalAlignment = Alignment.CenterHorizontally
         ) {
-            // 1. Slot Machine Frame + Cream Reels + Grand Jackpot Counter
-            // Shifted 10dp down to cover the 10dp transparent space above Spin Again image
+            // 1. Slot Machine Frame + Cream Reels + Grand Jackpot Counter (all moved up together as one unit)
             SlotMachineStage(
                 reels = reels,
+                columnStrips = columnStrips,
+                spinTriggerId = spinTriggerId,
+                isSpinning = isSpinning,
                 jackpotAmount = jackpotAmount,
                 winningCells = winningCells,
+                winningLines = winningLines,
                 modifier = Modifier
                     .fillMaxWidth()
                     .weight(1f)
                     .padding(horizontal = 4.dp)
-                    .offset(y = 10.dp)
+                    .offset(y = (-8).dp)
                     .zIndex(2f)
             )
 
-            // 2. Middle Row: HISTORY | SPIN AGAIN | RANKING
+            // 2. Middle Row: HISTORY | SPIN AGAIN (8dp up) | RANKING
             Row(
                 modifier = Modifier
                     .fillMaxWidth()
@@ -550,7 +589,9 @@ private fun GrandJackpotMainGame(
                     RemoteImage(
                         url = HISTORY_CARD_URL,
                         contentDescription = "History",
-                        modifier = Modifier.fillMaxSize(),
+                        modifier = Modifier
+                            .fillMaxSize()
+                            .padding(horizontal = 6.dp, vertical = 9.dp),
                         contentScale = ContentScale.Fit,
                         placeholderColor = Color.Transparent
                     )
@@ -560,6 +601,7 @@ private fun GrandJackpotMainGame(
                     modifier = Modifier
                         .weight(0.52f)
                         .fillMaxHeight()
+                        .offset(y = (-8).dp)
                         .clickable(
                             enabled = !isSpinning,
                             onClick = { triggerSpin() }
@@ -585,7 +627,9 @@ private fun GrandJackpotMainGame(
                     RemoteImage(
                         url = RANKING_CARD_URL,
                         contentDescription = "Ranking",
-                        modifier = Modifier.fillMaxSize(),
+                        modifier = Modifier
+                            .fillMaxSize()
+                            .padding(horizontal = 6.dp, vertical = 9.dp),
                         contentScale = ContentScale.Fit,
                         placeholderColor = Color.Transparent
                     )
@@ -637,7 +681,7 @@ private fun GrandJackpotMainGame(
             }
         }
 
-        // Top Bar Controls overlaid on top corners
+        // Top Bar Controls overlaid on top corners (smaller icons)
         Row(
             modifier = Modifier
                 .fillMaxWidth()
@@ -650,22 +694,22 @@ private fun GrandJackpotMainGame(
             CrimsonGoldIconButton(
                 iconType = if (isMuted) TopIconType.SPEAKER_MUTED else TopIconType.SPEAKER,
                 onClick = onToggleMute,
-                size = 34.dp
+                size = 28.dp
             )
 
             Row(
-                horizontalArrangement = Arrangement.spacedBy(8.dp),
+                horizontalArrangement = Arrangement.spacedBy(7.dp),
                 verticalAlignment = Alignment.CenterVertically
             ) {
                 CrimsonGoldIconButton(
                     iconType = TopIconType.QUESTION,
                     onClick = { activePopup = GamePopup.RULES },
-                    size = 34.dp
+                    size = 28.dp
                 )
                 CrimsonGoldIconButton(
                     iconType = TopIconType.CLOSE,
                     onClick = onClose,
-                    size = 34.dp
+                    size = 28.dp
                 )
             }
         }
@@ -693,8 +737,12 @@ private fun GrandJackpotMainGame(
 @Composable
 private fun SlotMachineStage(
     reels: List<List<SlotSymbol>>,
+    columnStrips: List<List<SlotSymbol>>,
+    spinTriggerId: Int,
+    isSpinning: Boolean,
     jackpotAmount: Long,
     winningCells: Set<Pair<Int, Int>>,
+    winningLines: List<PaylineDiagramType>,
     modifier: Modifier = Modifier
 ) {
     BoxWithConstraints(
@@ -730,7 +778,10 @@ private fun SlotMachineStage(
                 ) {
                     for (col in 0..2) {
                         CreamReelColumn(
+                            colIndex = col,
                             symbols = listOf(reels[0][col], reels[1][col], reels[2][col]),
+                            strip = columnStrips.getOrElse(col) { emptyList() },
+                            spinTriggerId = spinTriggerId,
                             winRows = listOf(
                                 (0 to col) in winningCells,
                                 (1 to col) in winningCells,
@@ -740,6 +791,80 @@ private fun SlotMachineStage(
                                 .weight(1f)
                                 .fillMaxHeight()
                         )
+                    }
+                }
+
+                // Winning Paylines Overlay (same 5 lines as Rules: TOP, MIDDLE, BOTTOM, DIAG ↘, DIAG ↗)
+                if (winningLines.isNotEmpty() && !isSpinning) {
+                    Canvas(
+                        modifier = Modifier
+                            .fillMaxSize()
+                            .zIndex(5f)
+                    ) {
+                        val padX = 3.dp.toPx()
+                        val padY = 2.dp.toPx()
+                        val colGap = 4.dp.toPx()
+                        val colWidth = (size.width - padX * 2f - colGap * 2f) / 3f
+                        val rowHeight = (size.height - padY * 2f) / 3f
+
+                        fun cellCenter(row: Int, col: Int): Offset {
+                            val cx = padX + col * (colWidth + colGap) + colWidth / 2f
+                            val cy = padY + row * rowHeight + rowHeight / 2f
+                            return Offset(cx, cy)
+                        }
+
+                        winningLines.forEach { lineType ->
+                            val (startPt, endPt) = when (lineType) {
+                                PaylineDiagramType.TOP -> cellCenter(0, 0) to cellCenter(0, 2)
+                                PaylineDiagramType.MIDDLE -> cellCenter(1, 0) to cellCenter(1, 2)
+                                PaylineDiagramType.BOTTOM -> cellCenter(2, 0) to cellCenter(2, 2)
+                                PaylineDiagramType.DIAG_DOWN -> cellCenter(0, 0) to cellCenter(2, 2)
+                                PaylineDiagramType.DIAG_UP -> cellCenter(2, 0) to cellCenter(0, 2)
+                            }
+
+                            drawLine(
+                                color = Color(0x66FFC107),
+                                start = startPt,
+                                end = endPt,
+                                strokeWidth = 9.dp.toPx(),
+                                cap = StrokeCap.Round
+                            )
+                            drawLine(
+                                color = Color(0xFFFFC107),
+                                start = startPt,
+                                end = endPt,
+                                strokeWidth = 4.5.dp.toPx(),
+                                cap = StrokeCap.Round
+                            )
+                            drawLine(
+                                color = Color(0xFFFFE59E),
+                                start = startPt,
+                                end = endPt,
+                                strokeWidth = 2.2.dp.toPx(),
+                                cap = StrokeCap.Round
+                            )
+
+                            drawCircle(
+                                color = Color(0xFFFFC107),
+                                radius = 4.5.dp.toPx(),
+                                center = startPt
+                            )
+                            drawCircle(
+                                color = Color(0xFFFFF6D6),
+                                radius = 2.2.dp.toPx(),
+                                center = startPt
+                            )
+                            drawCircle(
+                                color = Color(0xFFFFC107),
+                                radius = 4.5.dp.toPx(),
+                                center = endPt
+                            )
+                            drawCircle(
+                                color = Color(0xFFFFF6D6),
+                                radius = 2.2.dp.toPx(),
+                                center = endPt
+                            )
+                        }
                     }
                 }
             }
@@ -798,7 +923,10 @@ private fun SlotMachineStage(
 
 @Composable
 private fun CreamReelColumn(
+    colIndex: Int,
     symbols: List<SlotSymbol>,
+    strip: List<SlotSymbol>,
+    spinTriggerId: Int,
     winRows: List<Boolean>,
     modifier: Modifier = Modifier
 ) {
@@ -812,47 +940,129 @@ private fun CreamReelColumn(
         1.00f to Color(0xFF7B6D5F)
     )
 
-    Column(
+    val offsetAnim = remember { Animatable(0f) }
+    var activeAnimSpinId by remember { mutableIntStateOf(0) }
+    var settledSpinId by remember { mutableIntStateOf(0) }
+
+    LaunchedEffect(spinTriggerId) {
+        if (spinTriggerId > 0 && strip.size >= 5) {
+            val totalSteps = (strip.size - 5).toFloat()
+            val spinDurationMs = when (colIndex) {
+                0 -> 850
+                1 -> 1_150
+                else -> 1_450
+            }
+            offsetAnim.snapTo(0f)
+            activeAnimSpinId = spinTriggerId
+
+            // Real downward slot machine reel spin with slight overshoot + bounce settle
+            offsetAnim.animateTo(
+                targetValue = totalSteps + 0.22f,
+                animationSpec = tween(
+                    durationMillis = spinDurationMs,
+                    easing = CubicBezierEasing(0.20f, 0.0f, 0.14f, 1.0f)
+                )
+            )
+            offsetAnim.animateTo(
+                targetValue = totalSteps,
+                animationSpec = tween(
+                    durationMillis = 130,
+                    easing = FastOutSlowInEasing
+                )
+            )
+            settledSpinId = spinTriggerId
+        }
+    }
+
+    val isShowingSpinStrip = spinTriggerId > 0 && strip.size >= 5 && settledSpinId != spinTriggerId
+
+    BoxWithConstraints(
         modifier = modifier
             .clip(RoundedCornerShape(10.dp))
             .background(reelBrush)
             .border(1.dp, Color(0x664B2B15), RoundedCornerShape(10.dp))
+            .clipToBounds()
     ) {
-        symbols.forEachIndexed { rowIndex, symbol ->
-            val isWinner = winRows[rowIndex]
-            Box(
-                modifier = Modifier
-                    .weight(1f)
-                    .fillMaxWidth()
-                    .then(
-                        if (isWinner) {
-                            Modifier
-                                .background(Color(0x45FFD54F))
-                                .border(2.dp, Color(0xFFFFC107))
-                        } else {
-                            Modifier
-                        }
-                    ),
-                contentAlignment = Alignment.Center
-            ) {
-                RemoteImage(
-                    url = symbol.url,
-                    contentDescription = symbol.label,
-                    modifier = Modifier
-                        .fillMaxSize()
-                        .padding(horizontal = 6.dp, vertical = 4.dp),
-                    contentScale = ContentScale.Fit,
-                    placeholderColor = Color.Transparent
-                )
-            }
+        if (isShowingSpinStrip) {
+            val cellHeight = maxHeight / 3f
+            val cellHeightPx = with(LocalDensity.current) { cellHeight.toPx() }
+            val currentOffset = if (activeAnimSpinId == spinTriggerId) offsetAnim.value else 0f
+            val totalSteps = (strip.size - 5).coerceAtLeast(1)
+            val floored = floor(currentOffset).toInt()
+            val frac = currentOffset - floored
+            val baseIndex = 1 + totalSteps - floored
 
-            if (rowIndex < 2) {
-                Box(
-                    modifier = Modifier
-                        .fillMaxWidth()
-                        .height(1.dp)
-                        .background(Color(0x88BFA98D))
-                )
+            Box(modifier = Modifier.fillMaxSize()) {
+                for (slot in -1..3) {
+                    val symIndex = (baseIndex + slot).coerceIn(0, strip.lastIndex)
+                    val symbol = strip[symIndex]
+                    val yOffsetPx = (slot + frac) * cellHeightPx
+
+                    Box(
+                        modifier = Modifier
+                            .fillMaxWidth()
+                            .height(cellHeight)
+                            .graphicsLayer { translationY = yOffsetPx },
+                        contentAlignment = Alignment.Center
+                    ) {
+                        RemoteImage(
+                            url = symbol.url,
+                            contentDescription = symbol.label,
+                            modifier = Modifier
+                                .fillMaxSize()
+                                .padding(horizontal = 6.dp, vertical = 4.dp),
+                            contentScale = ContentScale.Fit,
+                            placeholderColor = Color.Transparent
+                        )
+                        Box(
+                            modifier = Modifier
+                                .align(Alignment.BottomCenter)
+                                .fillMaxWidth()
+                                .height(1.dp)
+                                .background(Color(0x88BFA98D))
+                        )
+                    }
+                }
+            }
+        } else {
+            Column(modifier = Modifier.fillMaxSize()) {
+                symbols.forEachIndexed { rowIndex, symbol ->
+                    val isWinner = winRows[rowIndex]
+                    Box(
+                        modifier = Modifier
+                            .weight(1f)
+                            .fillMaxWidth()
+                            .then(
+                                if (isWinner) {
+                                    Modifier
+                                        .background(Color(0x45FFD54F))
+                                        .border(2.dp, Color(0xFFFFC107))
+                                } else {
+                                    Modifier
+                                }
+                            ),
+                        contentAlignment = Alignment.Center
+                    ) {
+                        RemoteImage(
+                            url = symbol.url,
+                            contentDescription = symbol.label,
+                            modifier = Modifier
+                                .fillMaxSize()
+                                .padding(horizontal = 6.dp, vertical = 4.dp),
+                            contentScale = ContentScale.Fit,
+                            placeholderColor = Color.Transparent
+                        )
+                    }
+
+                    if (rowIndex < 2) {
+                        Box(
+                            modifier = Modifier
+                                .fillMaxWidth()
+                                .height(1.dp)
+                                .background(Color(0x88BFA98D))
+                        )
+                    }
+                }
             }
         }
     }
