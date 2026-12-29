@@ -157,8 +157,18 @@ private data class ChristmasSlotSymbol(
     val imageUrl: String,
     val x5: String,
     val x4: String,
-    val x3: String
-)
+    val x3: String,
+    val payout5At100: Int,
+    val payout4At100: Int,
+    val payout3At100: Int
+) {
+    fun basePayoutForMatches(consecutiveCount: Int): Int = when (consecutiveCount) {
+        5 -> payout5At100
+        4 -> payout4At100
+        3 -> payout3At100
+        else -> 0
+    }
+}
 
 private data class ChristmasSpinHistoryItem(
     val id: Long,
@@ -172,6 +182,11 @@ private data class ChristmasWinLine(
     val points: List<Pair<Int, Int>>,
     val winningCells: Set<Pair<Int, Int>>,
     val color: Color
+)
+
+private data class ChristmasSpinEvaluation(
+    val winningLines: List<ChristmasWinLine>,
+    val totalWin: Int
 )
 
 private data class CsVolcanoParticle(
@@ -188,15 +203,15 @@ private data class CsVolcanoParticle(
 )
 
 private val ChristmasSlotSymbols = listOf(
-    ChristmasSlotSymbol("Car", "${CHRISTMAS_SLOT_BASE_URL}IMG_20261228_221815.png", "2.5K", "1K", "500"),
-    ChristmasSlotSymbol("Money", "${CHRISTMAS_SLOT_BASE_URL}IMG_20261228_221924.png", "2K", "900", "400"),
-    ChristmasSlotSymbol("Diamond", CHRISTMAS_DIAMOND_IMAGE_URL, "1.8K", "800", "300"),
-    ChristmasSlotSymbol("Lip", "${CHRISTMAS_SLOT_BASE_URL}IMG_20261228_222018.png", "1.6K", "600", "200"),
-    ChristmasSlotSymbol("Watch", "${CHRISTMAS_SLOT_BASE_URL}IMG_20261228_222106.png", "1.4K", "500", "150"),
-    ChristmasSlotSymbol("BeerBottle", "${CHRISTMAS_SLOT_BASE_URL}IMG_20261228_222130.png", "1.2K", "400", "100"),
-    ChristmasSlotSymbol("K", "${CHRISTMAS_SLOT_BASE_URL}IMG_20261228_222157.png", "800", "300", "80"),
-    ChristmasSlotSymbol("Q", "${CHRISTMAS_SLOT_BASE_URL}IMG_20261228_222217.png", "600", "200", "60"),
-    ChristmasSlotSymbol("J", "${CHRISTMAS_SLOT_BASE_URL}IMG_20261228_222246.png", "400", "100", "40")
+    ChristmasSlotSymbol("Car", "${CHRISTMAS_SLOT_BASE_URL}IMG_20261228_221815.png", "2.5K", "1K", "500", 2500, 1000, 500),
+    ChristmasSlotSymbol("Money", "${CHRISTMAS_SLOT_BASE_URL}IMG_20261228_221924.png", "2K", "900", "400", 2000, 900, 400),
+    ChristmasSlotSymbol("Diamond", CHRISTMAS_DIAMOND_IMAGE_URL, "1.8K", "800", "300", 1800, 800, 300),
+    ChristmasSlotSymbol("Lip", "${CHRISTMAS_SLOT_BASE_URL}IMG_20261228_222018.png", "1.6K", "600", "200", 1600, 600, 200),
+    ChristmasSlotSymbol("Watch", "${CHRISTMAS_SLOT_BASE_URL}IMG_20261228_222106.png", "1.4K", "500", "150", 1400, 500, 150),
+    ChristmasSlotSymbol("BeerBottle", "${CHRISTMAS_SLOT_BASE_URL}IMG_20261228_222130.png", "1.2K", "400", "100", 1200, 400, 100),
+    ChristmasSlotSymbol("K", "${CHRISTMAS_SLOT_BASE_URL}IMG_20261228_222157.png", "800", "300", "80", 800, 300, 80),
+    ChristmasSlotSymbol("Q", "${CHRISTMAS_SLOT_BASE_URL}IMG_20261228_222217.png", "600", "200", "60", 600, 200, 60),
+    ChristmasSlotSymbol("J", "${CHRISTMAS_SLOT_BASE_URL}IMG_20261228_222246.png", "400", "100", "40", 400, 100, 40)
 )
 
 private val ChristmasPaylinePaths: List<Pair<Int, List<Pair<Int, Int>>>> = listOf(
@@ -223,6 +238,52 @@ private val ChristmasWinLineColors = listOf(
     Color(0xFFFFFFFF), // White
     Color(0xFFFF4DA6)  // Pink
 )
+
+private fun evaluateChristmasPaylines(
+    grid: List<List<ChristmasSlotSymbol>>,
+    currentBet: Int
+): ChristmasSpinEvaluation {
+    val matchedLines = mutableListOf<ChristmasWinLine>()
+    var totalWin = 0L
+
+    ChristmasPaylinePaths.forEachIndexed { idx, (lineNum, coords) ->
+        if (coords.size < 3) return@forEachIndexed
+        val (firstRow, firstCol) = coords[0]
+        val firstSymbol = grid[firstCol][firstRow]
+
+        var consecutiveCount = 1
+        for (i in 1 until coords.size) {
+            val (r, c) = coords[i]
+            if (grid[c][r].id == firstSymbol.id) {
+                consecutiveCount++
+            } else {
+                break
+            }
+        }
+
+        if (consecutiveCount >= 3) {
+            val basePayout = firstSymbol.basePayoutForMatches(consecutiveCount)
+            if (basePayout > 0) {
+                val lineWin = (basePayout.toLong() * currentBet.toLong()) / 100L
+                totalWin += lineWin
+                val matchedCoords = coords.take(consecutiveCount)
+                matchedLines.add(
+                    ChristmasWinLine(
+                        lineNumber = lineNum,
+                        points = matchedCoords,
+                        winningCells = matchedCoords.toSet(),
+                        color = ChristmasWinLineColors[idx % ChristmasWinLineColors.size]
+                    )
+                )
+            }
+        }
+    }
+
+    return ChristmasSpinEvaluation(
+        winningLines = matchedLines,
+        totalWin = totalWin.coerceAtMost(Int.MAX_VALUE.toLong()).toInt()
+    )
+}
 
 private object ChristmasAudioCache {
     private val map = ConcurrentHashMap<String, File>()
@@ -2710,44 +2771,6 @@ fun ChristmasSlotDemo(
         isLoading = false
     }
 
-    fun findWinningLines(grid: List<List<ChristmasSlotSymbol>>, hadMiddleWin: Boolean): List<ChristmasWinLine> {
-        val matched = mutableListOf<ChristmasWinLine>()
-        ChristmasPaylinePaths.forEachIndexed { idx, (lineNum, coords) ->
-            val counts = coords.groupingBy { (r, c) -> grid[c][r].id }.eachCount()
-            val bestEntry = counts.maxByOrNull { it.value }
-            if (bestEntry != null && bestEntry.value >= 3) {
-                val winCells = coords.filter { (r, c) -> grid[c][r].id == bestEntry.key }.toSet()
-                matched.add(
-                    ChristmasWinLine(
-                        lineNumber = lineNum,
-                        points = coords,
-                        winningCells = winCells,
-                        color = ChristmasWinLineColors[idx % ChristmasWinLineColors.size]
-                    )
-                )
-            }
-        }
-        if (matched.isEmpty() && hadMiddleWin) {
-            val middleCoords = ChristmasPaylinePaths[0].second
-            val counts = middleCoords.groupingBy { (r, c) -> grid[c][r].id }.eachCount()
-            val bestEntry = counts.maxByOrNull { it.value }
-            val winCells = if (bestEntry != null) {
-                middleCoords.filter { (r, c) -> grid[c][r].id == bestEntry.key }.toSet()
-            } else {
-                middleCoords.toSet()
-            }
-            matched.add(
-                ChristmasWinLine(
-                    lineNumber = 1,
-                    points = middleCoords,
-                    winningCells = winCells,
-                    color = ChristmasWinLineColors[spinTriggerId % ChristmasWinLineColors.size]
-                )
-            )
-        }
-        return matched
-    }
-
     fun spinSlots() {
         if (isSpinning || showBigWinOverlay) return
         playClick()
@@ -2789,17 +2812,9 @@ fun ChristmasSlotDemo(
 
             delay(1_620L)
 
-            val middleRow = finalGrid.map { it[1].id }
-            val matches = middleRow.groupingBy { it }.eachCount().values.maxOrNull() ?: 0
-            val multiplier = when {
-                matches >= 4 -> 8
-                matches == 3 -> 4
-                matches == 2 -> 2
-                else -> 0
-            }
-            val detectedLines = findWinningLines(finalGrid, multiplier > 0)
-            val effectiveMultiplier = if (multiplier > 0) multiplier else if (detectedLines.isNotEmpty()) 2 else 0
-            val win = currentBet * effectiveMultiplier
+            val evaluation = evaluateChristmasPaylines(finalGrid, currentBet)
+            val win = evaluation.totalWin
+            val detectedLines = evaluation.winningLines
 
             if (win > 0) {
                 lastWin += win
@@ -2808,8 +2823,8 @@ fun ChristmasSlotDemo(
             balance += win
             winningLines = if (win > 0) detectedLines else emptyList()
             result = when {
-                effectiveMultiplier >= 8 -> "🎉 JACKPOT! +$win"
-                effectiveMultiplier > 0 -> "✨ NICE WIN! +$win"
+                win >= 5_000 -> "🎉 BIG WIN! +$win"
+                win > 0 -> "✨ NICE WIN! +$win"
                 else -> "Try again — good luck!"
             }
             spinHistory = (listOf(
