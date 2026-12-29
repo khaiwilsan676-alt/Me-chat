@@ -134,6 +134,9 @@ private const val CHRISTMAS_SLOT_RULES_BANNER_URL =
 private const val CHRISTMAS_BIG_WIN_IMAGE_URL =
     "${CHRISTMAS_SLOT_BASE_URL}IMG_20261229_152820.png"
 
+private const val CHRISTMAS_DIAMOND_IMAGE_URL =
+    "${CHRISTMAS_SLOT_BASE_URL}IMG_20261228_221943.png"
+
 private const val CHRISTMAS_WALLET_COIN_ICON_URL =
     "https://raw.githubusercontent.com/khaiwilsan676-alt/Khai-dev/main/public/file_00000000e56882119c217d508b6733dc.png"
 
@@ -172,7 +175,8 @@ private data class ChristmasWinLine(
 )
 
 private data class CsVolcanoParticle(
-    val symbol: ChristmasSlotSymbol,
+    val label: String,
+    val imageUrl: String,
     val phaseOffsetSec: Float,
     val cycleDurationSec: Float,
     val vxPerSec: Float,
@@ -186,7 +190,7 @@ private data class CsVolcanoParticle(
 private val ChristmasSlotSymbols = listOf(
     ChristmasSlotSymbol("Car", "${CHRISTMAS_SLOT_BASE_URL}IMG_20261228_221815.png", "2.5K", "1K", "500"),
     ChristmasSlotSymbol("Money", "${CHRISTMAS_SLOT_BASE_URL}IMG_20261228_221924.png", "2K", "900", "400"),
-    ChristmasSlotSymbol("Diamond", "${CHRISTMAS_SLOT_BASE_URL}IMG_20261228_221943.png", "1.8K", "800", "300"),
+    ChristmasSlotSymbol("Diamond", CHRISTMAS_DIAMOND_IMAGE_URL, "1.8K", "800", "300"),
     ChristmasSlotSymbol("Lip", "${CHRISTMAS_SLOT_BASE_URL}IMG_20261228_222018.png", "1.6K", "600", "200"),
     ChristmasSlotSymbol("Watch", "${CHRISTMAS_SLOT_BASE_URL}IMG_20261228_222106.png", "1.4K", "500", "150"),
     ChristmasSlotSymbol("BeerBottle", "${CHRISTMAS_SLOT_BASE_URL}IMG_20261228_222130.png", "1.2K", "400", "100"),
@@ -649,7 +653,6 @@ private fun CsNeonJackpotText(
         modifier = modifier.padding(horizontal = 4.dp),
         contentAlignment = Alignment.Center
     ) {
-        // Soft wide outer neon magenta halo
         Text(
             text = text,
             fontSize = fontSize,
@@ -672,7 +675,6 @@ private fun CsNeonJackpotText(
             )
         )
 
-        // Crisp glowing white border around letters
         Text(
             text = text,
             fontSize = fontSize,
@@ -695,7 +697,6 @@ private fun CsNeonJackpotText(
             )
         )
 
-        // Inner bright neon pink-magenta fill
         Text(
             text = text,
             fontSize = fontSize,
@@ -951,8 +952,8 @@ private fun CsBigWinOverlay(
         label = "ray_angle"
     )
     val glowPulse by infiniteTransition.animateFloat(
-        initialValue = 0.88f,
-        targetValue = 1.08f,
+        initialValue = 0.92f,
+        targetValue = 1.06f,
         animationSpec = infiniteRepeatable(
             animation = tween(durationMillis = 1_100, easing = FastOutSlowInEasing),
             repeatMode = RepeatMode.Reverse
@@ -993,14 +994,20 @@ private fun CsBigWinOverlay(
         }
     }
 
+    // Sirf Coins aur Diamond volcano ki tarah Big Win image ke piche se bikhrenge
     val particles = remember(winAmount) {
         val rng = Random(winAmount.toLong() + 991L)
-        List(27) { idx ->
-            val sym = ChristmasSlotSymbols[idx % ChristmasSlotSymbols.size]
+        val burstAssets = listOf(
+            "Coin" to CHRISTMAS_WALLET_COIN_ICON_URL,
+            "Diamond" to CHRISTMAS_DIAMOND_IMAGE_URL
+        )
+        List(28) { idx ->
+            val (label, url) = burstAssets[idx % burstAssets.size]
             val spreadSign = if (idx % 2 == 0) 1f else -1f
             val vxMag = 0.18f + rng.nextFloat() * 0.72f
             CsVolcanoParticle(
-                symbol = sym,
+                label = label,
+                imageUrl = url,
                 phaseOffsetSec = (idx * 0.11f) + rng.nextFloat() * 0.16f,
                 cycleDurationSec = 1.65f + rng.nextFloat() * 0.75f,
                 vxPerSec = spreadSign * vxMag,
@@ -1008,7 +1015,7 @@ private fun CsBigWinOverlay(
                 gravityPerSec2 = 1.65f + rng.nextFloat() * 0.45f,
                 rotSpeedDegPerSec = (if (rng.nextBoolean()) 1f else -1f) * (120f + rng.nextFloat() * 210f),
                 baseRotDeg = rng.nextFloat() * 360f,
-                sizeDp = 34f + rng.nextFloat() * 18f
+                sizeDp = 32f + rng.nextFloat() * 16f
             )
         }
     }
@@ -1028,40 +1035,43 @@ private fun CsBigWinOverlay(
         val density = LocalDensity.current
         val widthPx = with(density) { maxWidth.toPx() }
         val heightPx = with(density) { maxHeight.toPx() }
-        val imgW = (maxWidth * 0.78f).coerceAtMost(310.dp)
+        val imgW = minOf(maxWidth * 0.92f, 370.dp, (maxHeight * 0.78f) * bigWinRatio)
         val imgH = imgW / bigWinRatio
+        val imgWPx = with(density) { imgW.toPx() }
+        val imgHPx = with(density) { imgH.toPx() }
 
+        // 1) Compact Shining Rays — puri screen par nahi, bas Big Win image se thodi si badi
         Canvas(
             modifier = Modifier
                 .fillMaxSize()
                 .zIndex(1f)
         ) {
             val center = Offset(size.width / 2f, size.height / 2f)
-            val maxR = hypot(size.width, size.height) * 0.70f
+            val maxR = maxOf(imgWPx, imgHPx) * 0.62f
 
             drawCircle(
                 brush = Brush.radialGradient(
                     colorStops = arrayOf(
-                        0.00f to Color(0xFFFFF49C).copy(alpha = 0.78f),
-                        0.28f to Color(0xFFFFC107).copy(alpha = 0.48f),
-                        0.60f to Color(0xFFFF8F00).copy(alpha = 0.18f),
+                        0.00f to Color(0xFFFFF49C).copy(alpha = 0.72f),
+                        0.38f to Color(0xFFFFC107).copy(alpha = 0.40f),
+                        0.75f to Color(0xFFFF8F00).copy(alpha = 0.12f),
                         1.00f to Color.Transparent
                     ),
                     center = center,
-                    radius = maxR * 0.56f * glowPulse
+                    radius = maxR * 0.85f * glowPulse
                 ),
-                radius = maxR * 0.56f * glowPulse,
+                radius = maxR * 0.85f * glowPulse,
                 center = center
             )
 
             val rayCount = 16
             val stepDeg = 360f / rayCount
-            val halfRayDeg = stepDeg * 0.28f
+            val halfRayDeg = stepDeg * 0.26f
             val rayBrush = Brush.radialGradient(
                 colorStops = arrayOf(
-                    0.00f to Color(0xFFFFF9C4).copy(alpha = 0.72f),
-                    0.35f to Color(0xFFFFD54F).copy(alpha = 0.36f),
-                    0.75f to Color(0xFFFFA000).copy(alpha = 0.10f),
+                    0.00f to Color(0xFFFFF9C4).copy(alpha = 0.68f),
+                    0.45f to Color(0xFFFFD54F).copy(alpha = 0.30f),
+                    0.82f to Color(0xFFFFA000).copy(alpha = 0.08f),
                     1.00f to Color.Transparent
                 ),
                 center = center,
@@ -1083,6 +1093,7 @@ private fun CsBigWinOverlay(
             }
         }
 
+        // 2) Volcano Eruption — Sirf Coins & Diamond
         Box(
             modifier = Modifier
                 .fillMaxSize()
@@ -1110,8 +1121,8 @@ private fun CsBigWinOverlay(
                     val rot = p.baseRotDeg + p.rotSpeedDegPerSec * t
 
                     AsyncImage(
-                        model = p.symbol.imageUrl,
-                        contentDescription = p.symbol.id,
+                        model = p.imageUrl,
+                        contentDescription = p.label,
                         contentScale = ContentScale.Fit,
                         modifier = Modifier
                             .size(p.sizeDp.dp)
@@ -1128,6 +1139,7 @@ private fun CsBigWinOverlay(
             }
         }
 
+        // 3) Badi Big Win Image + 6dp niche shifted Golden Win Amount
         Box(
             modifier = Modifier
                 .zIndex(3f)
@@ -1159,6 +1171,7 @@ private fun CsBigWinOverlay(
                 modifier = Modifier
                     .align(Alignment.BottomCenter)
                     .padding(bottom = imgH * 0.085f)
+                    .offset(y = 6.dp)
             )
         }
     }
@@ -1576,8 +1589,8 @@ private fun CsSlotReelGrid(
         label = "reel_shine_angle"
     )
     val winShinePulse by shineTransition.animateFloat(
-        initialValue = 0.88f,
-        targetValue = 1.12f,
+        initialValue = 0.90f,
+        targetValue = 1.06f,
         animationSpec = infiniteRepeatable(
             animation = tween(durationMillis = 900, easing = FastOutSlowInEasing),
             repeatMode = RepeatMode.Reverse
@@ -1854,7 +1867,7 @@ private fun CsSlotReelGrid(
             }
         }
 
-        // Win Amount ke piche shining glow aur ghumti hui golden rays
+        // Win Amount ke piche halki aur compact shining glow + rays
         if (hasWin && currentSpinWin > 0) {
             Canvas(
                 modifier = Modifier
@@ -1866,31 +1879,31 @@ private fun CsSlotReelGrid(
                     }
             ) {
                 val center = Offset(size.width / 2f, size.height / 2f)
-                val maxR = minOf(size.width, size.height) * 0.62f * winShinePulse
+                val maxR = minOf(size.width, size.height) * 0.42f * winShinePulse
 
                 drawCircle(
                     brush = Brush.radialGradient(
                         colorStops = arrayOf(
-                            0.00f to Color(0xFFFFF9C4).copy(alpha = 0.80f),
-                            0.32f to Color(0xFFFFD54F).copy(alpha = 0.45f),
-                            0.68f to Color(0xFFFF8F00).copy(alpha = 0.14f),
+                            0.00f to Color(0xFFFFF9C4).copy(alpha = 0.44f),
+                            0.38f to Color(0xFFFFD54F).copy(alpha = 0.22f),
+                            0.74f to Color(0xFFFF8F00).copy(alpha = 0.06f),
                             1.00f to Color.Transparent
                         ),
                         center = center,
-                        radius = maxR * 0.85f
+                        radius = maxR * 0.80f
                     ),
-                    radius = maxR * 0.85f,
+                    radius = maxR * 0.80f,
                     center = center
                 )
 
-                val rayCount = 14
+                val rayCount = 12
                 val stepDeg = 360f / rayCount
-                val halfRayDeg = stepDeg * 0.24f
+                val halfRayDeg = stepDeg * 0.20f
                 val rayBrush = Brush.radialGradient(
                     colorStops = arrayOf(
-                        0.00f to Color.White.copy(alpha = 0.75f),
-                        0.38f to Color(0xFFFFE066).copy(alpha = 0.36f),
-                        0.82f to Color(0xFFFFA000).copy(alpha = 0.08f),
+                        0.00f to Color.White.copy(alpha = 0.40f),
+                        0.42f to Color(0xFFFFE066).copy(alpha = 0.18f),
+                        0.82f to Color(0xFFFFA000).copy(alpha = 0.04f),
                         1.00f to Color.Transparent
                     ),
                     center = center,
