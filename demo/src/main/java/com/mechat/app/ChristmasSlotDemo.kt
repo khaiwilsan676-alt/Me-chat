@@ -6,6 +6,11 @@ import android.media.MediaPlayer
 import androidx.compose.animation.core.Animatable
 import androidx.compose.animation.core.CubicBezierEasing
 import androidx.compose.animation.core.FastOutSlowInEasing
+import androidx.compose.animation.core.LinearEasing
+import androidx.compose.animation.core.RepeatMode
+import androidx.compose.animation.core.animateFloat
+import androidx.compose.animation.core.infiniteRepeatable
+import androidx.compose.animation.core.rememberInfiniteTransition
 import androidx.compose.animation.core.tween
 import androidx.compose.foundation.Canvas
 import androidx.compose.foundation.background
@@ -50,6 +55,7 @@ import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.rememberCoroutineScope
 import androidx.compose.runtime.setValue
+import androidx.compose.runtime.withFrameNanos
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
@@ -71,9 +77,11 @@ import androidx.compose.ui.layout.ContentScale
 import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.platform.LocalDensity
 import androidx.compose.ui.text.TextStyle
+import androidx.compose.ui.text.font.FontStyle
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.text.style.TextOverflow
+import androidx.compose.ui.unit.TextUnit
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import androidx.compose.ui.zIndex
@@ -88,7 +96,13 @@ import java.net.URL
 import java.util.Calendar
 import java.util.Locale
 import java.util.concurrent.ConcurrentHashMap
+import kotlin.math.PI
+import kotlin.math.cos
 import kotlin.math.floor
+import kotlin.math.hypot
+import kotlin.math.roundToInt
+import kotlin.math.sin
+import kotlin.random.Random
 
 private const val CHRISTMAS_SLOT_BASE_URL =
     "https://raw.githubusercontent.com/khaiwilsan676-alt/khai_dev2/main/public/"
@@ -117,6 +131,9 @@ private const val CHRISTMAS_SLOT_SPIN_BTN_URL =
 private const val CHRISTMAS_SLOT_RULES_BANNER_URL =
     "${CHRISTMAS_SLOT_BASE_URL}IMG_20261228_222711.png"
 
+private const val CHRISTMAS_BIG_WIN_IMAGE_URL =
+    "${CHRISTMAS_SLOT_BASE_URL}IMG_20261229_152820.png"
+
 private const val CHRISTMAS_WALLET_COIN_ICON_URL =
     "https://raw.githubusercontent.com/khaiwilsan676-alt/Khai-dev/main/public/file_00000000e56882119c217d508b6733dc.png"
 
@@ -125,6 +142,9 @@ private const val CHRISTMAS_BGM_URL =
 
 private const val CHRISTMAS_CLICK_SOUND_URL =
     "${CHRISTMAS_SLOT_BASE_URL}VID_20261228_043701_228_bsl.mp4"
+
+private const val CHRISTMAS_BIG_WIN_SOUND_URL =
+    "${CHRISTMAS_SLOT_BASE_URL}VID_20261228_043544_145_bsl.mp4"
 
 private data class ChristmasSlotSymbol(
     val id: String,
@@ -144,7 +164,20 @@ private data class ChristmasSpinHistoryItem(
 private data class ChristmasWinLine(
     val lineNumber: Int,
     val points: List<Pair<Int, Int>>,
+    val winningCells: Set<Pair<Int, Int>>,
     val color: Color
+)
+
+private data class CsVolcanoParticle(
+    val symbol: ChristmasSlotSymbol,
+    val phaseOffsetSec: Float,
+    val cycleDurationSec: Float,
+    val vxPerSec: Float,
+    val vyPerSec: Float,
+    val gravityPerSec2: Float,
+    val rotSpeedDegPerSec: Float,
+    val baseRotDeg: Float,
+    val sizeDp: Float
 )
 
 private val ChristmasSlotSymbols = listOf(
@@ -229,6 +262,8 @@ private class ChristmasAudioController(private val context: Context) {
     private var bgmPlayer: MediaPlayer? = null
     private var clickPlayer: MediaPlayer? = null
     private var clickSourcePath: String? = null
+    private var bigWinPlayer: MediaPlayer? = null
+    private var bigWinSourcePath: String? = null
 
     @Volatile
     private var muted: Boolean = false
@@ -251,17 +286,23 @@ private class ChristmasAudioController(private val context: Context) {
     fun setMuted(isMuted: Boolean) {
         muted = isMuted
         val bgmVol = if (isMuted) 0f else 0.55f
-        val clickVol = if (isMuted) 0f else 1.0f
+        val sfxVol = if (isMuted) 0f else 1.0f
         synchronized(audioLock) {
             runCatching { bgmPlayer?.setVolume(bgmVol, bgmVol) }
-            runCatching { clickPlayer?.setVolume(clickVol, clickVol) }
+            runCatching { clickPlayer?.setVolume(sfxVol, sfxVol) }
+            runCatching { bigWinPlayer?.setVolume(sfxVol, sfxVol) }
         }
     }
 
-    suspend fun startLoopingBgmAndPrepareClick(bgmUrl: String, clickUrl: String) {
+    suspend fun startLoopingBgmAndPrepareSfx(
+        bgmUrl: String,
+        clickUrl: String,
+        bigWinUrl: String
+    ) {
         if (released) return
         val bgmFile = ChristmasAudioCache.load(context, bgmUrl)
         val clickFile = ChristmasAudioCache.load(context, clickUrl)
+        val bigWinFile = ChristmasAudioCache.load(context, bigWinUrl)
 
         withContext(Dispatchers.IO) {
             if (released) return@withContext
@@ -309,6 +350,30 @@ private class ChristmasAudioController(private val context: Context) {
                             }
                             clickPlayer = prepared
                             clickSourcePath = clickFile.absolutePath
+                        }
+                    }
+                }
+            }
+            if (bigWinFile != null) {
+                runCatching {
+                    val prepared = MediaPlayer().apply {
+                        setAudioAttributes(sfxAttrs())
+                        setDataSource(bigWinFile.absolutePath)
+                        isLooping = false
+                        val v = if (muted) 0f else 1.0f
+                        setVolume(v, v)
+                        prepare()
+                    }
+                    synchronized(audioLock) {
+                        if (released) {
+                            prepared.release()
+                        } else {
+                            bigWinPlayer?.runCatching {
+                                if (isPlaying) stop()
+                                release()
+                            }
+                            bigWinPlayer = prepared
+                            bigWinSourcePath = bigWinFile.absolutePath
                         }
                     }
                 }
@@ -362,10 +427,68 @@ private class ChristmasAudioController(private val context: Context) {
         }
     }
 
+    suspend fun playBigWinOnce(url: String) {
+        if (released || muted) return
+        val file = ChristmasAudioCache.load(context, url) ?: return
+        withContext(Dispatchers.IO) {
+            if (released || muted) return@withContext
+            synchronized(audioLock) {
+                if (released || muted) return@synchronized
+                val existing = bigWinPlayer
+                val reused = if (existing != null && bigWinSourcePath == file.absolutePath) {
+                    runCatching {
+                        existing.isLooping = false
+                        existing.setVolume(1.0f, 1.0f)
+                        existing.seekTo(0)
+                        if (!existing.isPlaying) existing.start()
+                        true
+                    }.getOrDefault(false)
+                } else {
+                    false
+                }
+                if (!reused) {
+                    existing?.runCatching {
+                        if (isPlaying) stop()
+                        release()
+                    }
+                    bigWinPlayer = null
+                    bigWinSourcePath = null
+                    runCatching {
+                        val player = MediaPlayer().apply {
+                            setAudioAttributes(sfxAttrs())
+                            setDataSource(file.absolutePath)
+                            isLooping = false
+                            setVolume(1.0f, 1.0f)
+                            prepare()
+                            start()
+                        }
+                        if (released) {
+                            player.release()
+                        } else {
+                            bigWinPlayer = player
+                            bigWinSourcePath = file.absolutePath
+                        }
+                    }
+                }
+            }
+        }
+    }
+
+    fun stopBigWin() {
+        synchronized(audioLock) {
+            runCatching {
+                bigWinPlayer?.let { mp ->
+                    if (mp.isPlaying) mp.pause()
+                    mp.seekTo(0)
+                }
+            }
+        }
+    }
+
     fun releaseAll() {
         released = true
         synchronized(audioLock) {
-            listOf(bgmPlayer, clickPlayer).forEach { mp ->
+            listOf(bgmPlayer, clickPlayer, bigWinPlayer).forEach { mp ->
                 mp?.runCatching {
                     if (isPlaying) stop()
                     release()
@@ -374,6 +497,8 @@ private class ChristmasAudioController(private val context: Context) {
             bgmPlayer = null
             clickPlayer = null
             clickSourcePath = null
+            bigWinPlayer = null
+            bigWinSourcePath = null
         }
     }
 }
@@ -406,6 +531,469 @@ private fun formatWalletBalance(value: Int): String =
 
 private fun formatJackpotNumber(value: Long): String =
     String.format(Locale.US, "%,d", value)
+
+@Composable
+private fun CsSlotWin3DText(
+    text: String,
+    fontSize: TextUnit,
+    modifier: Modifier = Modifier
+) {
+    val density = LocalDensity.current
+    val fontSizePx = with(density) { fontSize.toPx() }
+    val outerStrokePx = (fontSizePx * 0.24f).coerceAtLeast(3.5f)
+    val innerStrokePx = (fontSizePx * 0.075f).coerceAtLeast(1.2f)
+    val depthDp = (fontSize.value * 0.085f).dp
+    val letterSpace = (fontSize.value * 0.02f).sp
+
+    val faceBrush = remember {
+        Brush.verticalGradient(
+            colorStops = arrayOf(
+                0.00f to Color(0xFFFFFF9E),
+                0.28f to Color(0xFFFFF226),
+                0.68f to Color(0xFFFFC107),
+                1.00f to Color(0xFFFF8A00)
+            )
+        )
+    }
+
+    val outerPurpleBrush = remember {
+        Brush.verticalGradient(
+            colorStops = arrayOf(
+                0.00f to Color(0xFF4C22D8),
+                0.45f to Color(0xFF6A16E0),
+                1.00f to Color(0xFF9C12EC)
+            )
+        )
+    }
+
+    Box(
+        modifier = modifier.padding(horizontal = 6.dp, vertical = 2.dp),
+        contentAlignment = Alignment.Center
+    ) {
+        Text(
+            text = text,
+            fontSize = fontSize,
+            fontWeight = FontWeight.Black,
+            fontStyle = FontStyle.Italic,
+            letterSpacing = letterSpace,
+            maxLines = 1,
+            softWrap = false,
+            modifier = Modifier.offset(y = depthDp),
+            style = TextStyle(
+                color = Color(0xFF830EE0),
+                drawStyle = Stroke(
+                    width = outerStrokePx,
+                    join = StrokeJoin.Round,
+                    cap = StrokeCap.Round
+                ),
+                shadow = Shadow(
+                    color = Color.Black.copy(alpha = 0.78f),
+                    offset = Offset(0f, fontSizePx * 0.08f),
+                    blurRadius = fontSizePx * 0.14f
+                )
+            )
+        )
+
+        Text(
+            text = text,
+            fontSize = fontSize,
+            fontWeight = FontWeight.Black,
+            fontStyle = FontStyle.Italic,
+            letterSpacing = letterSpace,
+            maxLines = 1,
+            softWrap = false,
+            modifier = Modifier.offset(y = depthDp * 0.55f),
+            style = TextStyle(
+                color = Color(0xFF6E12D6),
+                drawStyle = Stroke(
+                    width = outerStrokePx,
+                    join = StrokeJoin.Round,
+                    cap = StrokeCap.Round
+                )
+            )
+        )
+
+        Text(
+            text = text,
+            fontSize = fontSize,
+            fontWeight = FontWeight.Black,
+            fontStyle = FontStyle.Italic,
+            letterSpacing = letterSpace,
+            maxLines = 1,
+            softWrap = false,
+            style = TextStyle(
+                brush = outerPurpleBrush,
+                drawStyle = Stroke(
+                    width = outerStrokePx,
+                    join = StrokeJoin.Round,
+                    cap = StrokeCap.Round
+                )
+            )
+        )
+
+        Text(
+            text = text,
+            fontSize = fontSize,
+            fontWeight = FontWeight.Black,
+            fontStyle = FontStyle.Italic,
+            letterSpacing = letterSpace,
+            maxLines = 1,
+            softWrap = false,
+            style = TextStyle(
+                color = Color(0xFF2B0A7A),
+                drawStyle = Stroke(
+                    width = innerStrokePx,
+                    join = StrokeJoin.Round,
+                    cap = StrokeCap.Round
+                )
+            )
+        )
+
+        Text(
+            text = text,
+            fontSize = fontSize,
+            fontWeight = FontWeight.Black,
+            fontStyle = FontStyle.Italic,
+            letterSpacing = letterSpace,
+            maxLines = 1,
+            softWrap = false,
+            style = TextStyle(
+                brush = faceBrush
+            )
+        )
+    }
+}
+
+@Composable
+private fun CsBigWinGoldText(
+    text: String,
+    fontSize: TextUnit,
+    modifier: Modifier = Modifier
+) {
+    val density = LocalDensity.current
+    val fontSizePx = with(density) { fontSize.toPx() }
+    val outerStrokePx = (fontSizePx * 0.11f).coerceAtLeast(2.6f)
+    val rimStrokePx = (fontSizePx * 0.045f).coerceAtLeast(1.2f)
+    val depthDp = (fontSize.value * 0.045f).dp
+
+    val goldFaceBrush = remember {
+        Brush.verticalGradient(
+            colorStops = arrayOf(
+                0.00f to Color(0xFFFFFCE0),
+                0.22f to Color(0xFFFFF36B),
+                0.44f to Color(0xFFFFCA1A),
+                0.56f to Color(0xFFD98700),
+                0.78f to Color(0xFFFFDA3D),
+                1.00f to Color(0xFFFFA900)
+            )
+        )
+    }
+
+    val goldRimBrush = remember {
+        Brush.verticalGradient(
+            colorStops = arrayOf(
+                0.00f to Color(0xFFFFF8B8),
+                0.50f to Color(0xFFCC7A00),
+                1.00f to Color(0xFF6E3500)
+            )
+        )
+    }
+
+    Box(
+        modifier = modifier.padding(horizontal = 6.dp),
+        contentAlignment = Alignment.Center
+    ) {
+        // Deep dark shadow & 3D gold-brown base
+        Text(
+            text = text,
+            fontSize = fontSize,
+            fontWeight = FontWeight.Black,
+            letterSpacing = 0.8.sp,
+            maxLines = 1,
+            softWrap = false,
+            modifier = Modifier.offset(y = depthDp),
+            style = TextStyle(
+                color = Color(0xFF421E00),
+                drawStyle = Stroke(
+                    width = outerStrokePx,
+                    join = StrokeJoin.Round,
+                    cap = StrokeCap.Round
+                ),
+                shadow = Shadow(
+                    color = Color.Black.copy(alpha = 0.88f),
+                    offset = Offset(0f, fontSizePx * 0.08f),
+                    blurRadius = fontSizePx * 0.16f
+                )
+            )
+        )
+
+        // Metallic gold bevel rim
+        Text(
+            text = text,
+            fontSize = fontSize,
+            fontWeight = FontWeight.Black,
+            letterSpacing = 0.8.sp,
+            maxLines = 1,
+            softWrap = false,
+            style = TextStyle(
+                brush = goldRimBrush,
+                drawStyle = Stroke(
+                    width = rimStrokePx,
+                    join = StrokeJoin.Round,
+                    cap = StrokeCap.Round
+                )
+            )
+        )
+
+        // Glossy metallic gold main fill
+        Text(
+            text = text,
+            fontSize = fontSize,
+            fontWeight = FontWeight.Black,
+            letterSpacing = 0.8.sp,
+            maxLines = 1,
+            softWrap = false,
+            style = TextStyle(
+                brush = goldFaceBrush
+            )
+        )
+    }
+}
+
+@Composable
+private fun CsBigWinOverlay(
+    winAmount: Int,
+    onDismiss: () -> Unit
+) {
+    val infiniteTransition = rememberInfiniteTransition(label = "big_win_rays")
+    val rayRotation by infiniteTransition.animateFloat(
+        initialValue = 0f,
+        targetValue = 360f,
+        animationSpec = infiniteRepeatable(
+            animation = tween(durationMillis = 10_000, easing = LinearEasing),
+            repeatMode = RepeatMode.Restart
+        ),
+        label = "ray_angle"
+    )
+    val glowPulse by infiniteTransition.animateFloat(
+        initialValue = 0.88f,
+        targetValue = 1.08f,
+        animationSpec = infiniteRepeatable(
+            animation = tween(durationMillis = 1_100, easing = FastOutSlowInEasing),
+            repeatMode = RepeatMode.Reverse
+        ),
+        label = "glow_pulse"
+    )
+
+    val popScale = remember { Animatable(0.28f) }
+    val countAnim = remember { Animatable(0f) }
+    var elapsedSec by remember { mutableFloatStateOf(0f) }
+    var bigWinRatio by remember { mutableFloatStateOf(1.25f) }
+
+    LaunchedEffect(winAmount) {
+        popScale.snapTo(0.28f)
+        popScale.animateTo(
+            targetValue = 1.10f,
+            animationSpec = tween(durationMillis = 260, easing = FastOutSlowInEasing)
+        )
+        popScale.animateTo(
+            targetValue = 1.0f,
+            animationSpec = tween(durationMillis = 160, easing = FastOutSlowInEasing)
+        )
+    }
+
+    LaunchedEffect(winAmount) {
+        countAnim.snapTo(0f)
+        countAnim.animateTo(
+            targetValue = winAmount.toFloat(),
+            animationSpec = tween(durationMillis = 750, easing = FastOutSlowInEasing)
+        )
+    }
+
+    LaunchedEffect(Unit) {
+        val startNanos = withFrameNanos { it }
+        while (true) {
+            val now = withFrameNanos { it }
+            elapsedSec = (now - startNanos) / 1_000_000_000f
+        }
+    }
+
+    // Saare characters volcano ki tarah center ke piche se erupt honge
+    val particles = remember(winAmount) {
+        val rng = Random(winAmount.toLong() + 991L)
+        List(27) { idx ->
+            val sym = ChristmasSlotSymbols[idx % ChristmasSlotSymbols.size]
+            val spreadSign = if (idx % 2 == 0) 1f else -1f
+            val vxMag = 0.18f + rng.nextFloat() * 0.72f
+            CsVolcanoParticle(
+                symbol = sym,
+                phaseOffsetSec = (idx * 0.11f) + rng.nextFloat() * 0.16f,
+                cycleDurationSec = 1.65f + rng.nextFloat() * 0.75f,
+                vxPerSec = spreadSign * vxMag,
+                vyPerSec = -(0.95f + rng.nextFloat() * 0.65f),
+                gravityPerSec2 = 1.65f + rng.nextFloat() * 0.45f,
+                rotSpeedDegPerSec = (if (rng.nextBoolean()) 1f else -1f) * (120f + rng.nextFloat() * 210f),
+                baseRotDeg = rng.nextFloat() * 360f,
+                sizeDp = 34f + rng.nextFloat() * 18f
+            )
+        }
+    }
+
+    BoxWithConstraints(
+        modifier = Modifier
+            .fillMaxSize()
+            .zIndex(45f)
+            .background(Color.Black.copy(alpha = 0.76f))
+            .clickable(
+                interactionSource = remember { MutableInteractionSource() },
+                indication = null,
+                onClick = onDismiss
+            ),
+        contentAlignment = Alignment.Center
+    ) {
+        val density = LocalDensity.current
+        val widthPx = with(density) { maxWidth.toPx() }
+        val heightPx = with(density) { maxHeight.toPx() }
+        val imgW = (maxWidth * 0.78f).coerceAtMost(310.dp)
+        val imgH = imgW / bigWinRatio
+
+        // 1) Rotating Shining Rays + Golden Glow in Background
+        Canvas(
+            modifier = Modifier
+                .fillMaxSize()
+                .zIndex(1f)
+        ) {
+            val center = Offset(size.width / 2f, size.height / 2f)
+            val maxR = hypot(size.width, size.height) * 0.70f
+
+            // Soft golden radial glow
+            drawCircle(
+                brush = Brush.radialGradient(
+                    colorStops = arrayOf(
+                        0.00f to Color(0xFFFFF49C).copy(alpha = 0.78f),
+                        0.28f to Color(0xFFFFC107).copy(alpha = 0.48f),
+                        0.60f to Color(0xFFFF8F00).copy(alpha = 0.18f),
+                        1.00f to Color.Transparent
+                    ),
+                    center = center,
+                    radius = maxR * 0.56f * glowPulse
+                ),
+                radius = maxR * 0.56f * glowPulse,
+                center = center
+            )
+
+            // Rotating sunburst rays
+            val rayCount = 16
+            val stepDeg = 360f / rayCount
+            val halfRayDeg = stepDeg * 0.28f
+            val rayBrush = Brush.radialGradient(
+                colorStops = arrayOf(
+                    0.00f to Color(0xFFFFF9C4).copy(alpha = 0.72f),
+                    0.35f to Color(0xFFFFD54F).copy(alpha = 0.36f),
+                    0.75f to Color(0xFFFFA000).copy(alpha = 0.10f),
+                    1.00f to Color.Transparent
+                ),
+                center = center,
+                radius = maxR
+            )
+
+            for (i in 0 until rayCount) {
+                val baseAngle = rayRotation + i * stepDeg
+                val a1 = ((baseAngle - halfRayDeg) * PI / 180.0).toFloat()
+                val a2 = ((baseAngle + halfRayDeg) * PI / 180.0).toFloat()
+
+                val p = Path().apply {
+                    moveTo(center.x, center.y)
+                    lineTo(center.x + cos(a1) * maxR, center.y + sin(a1) * maxR)
+                    lineTo(center.x + cos(a2) * maxR, center.y + sin(a2) * maxR)
+                    close()
+                }
+                drawPath(path = p, brush = rayBrush)
+            }
+        }
+
+        // 2) Volcano Eruption of All Slot Characters Behind the Big Win Image
+        Box(
+            modifier = Modifier
+                .fillMaxSize()
+                .zIndex(2f),
+            contentAlignment = Alignment.Center
+        ) {
+            particles.forEach { p ->
+                val raw = elapsedSec - p.phaseOffsetSec
+                if (raw >= 0f) {
+                    val t = raw % p.cycleDurationSec
+                    val lifeFrac = (t / p.cycleDurationSec).coerceIn(0f, 1f)
+
+                    val dxPx = p.vxPerSec * t * widthPx * 0.52f
+                    val dyPx = (p.vyPerSec * t + 0.5f * p.gravityPerSec2 * t * t) * heightPx * 0.52f
+                    val scale = when {
+                        lifeFrac < 0.18f -> 0.35f + (lifeFrac / 0.18f) * 0.70f
+                        lifeFrac > 0.78f -> (1.05f * (1f - (lifeFrac - 0.78f) / 0.22f)).coerceAtLeast(0.15f)
+                        else -> 1.05f
+                    }
+                    val alpha = when {
+                        lifeFrac < 0.10f -> (lifeFrac / 0.10f).coerceIn(0f, 1f)
+                        lifeFrac > 0.78f -> (1f - (lifeFrac - 0.78f) / 0.22f).coerceIn(0f, 1f)
+                        else -> 1f
+                    }
+                    val rot = p.baseRotDeg + p.rotSpeedDegPerSec * t
+
+                    AsyncImage(
+                        model = p.symbol.imageUrl,
+                        contentDescription = p.symbol.id,
+                        contentScale = ContentScale.Fit,
+                        modifier = Modifier
+                            .size(p.sizeDp.dp)
+                            .graphicsLayer {
+                                translationX = dxPx
+                                translationY = dyPx
+                                scaleX = scale
+                                scaleY = scale
+                                rotationZ = rot
+                                this.alpha = alpha
+                            }
+                    )
+                }
+            }
+        }
+
+        // 3) Center Big Win Image + Same Golden Win Amount Text at the Bottom of Image
+        Box(
+            modifier = Modifier
+                .zIndex(3f)
+                .width(imgW)
+                .height(imgH)
+                .graphicsLayer {
+                    scaleX = popScale.value
+                    scaleY = popScale.value
+                },
+            contentAlignment = Alignment.Center
+        ) {
+            AsyncImage(
+                model = CHRISTMAS_BIG_WIN_IMAGE_URL,
+                contentDescription = "Big Win",
+                contentScale = ContentScale.Fit,
+                onSuccess = { state ->
+                    val s = state.painter.intrinsicSize
+                    if (s != Size.Unspecified && s.width > 0f && s.height > 0f && s.width.isFinite() && s.height.isFinite()) {
+                        bigWinRatio = (s.width / s.height).coerceIn(0.6f, 2.6f)
+                    }
+                },
+                modifier = Modifier.fillMaxSize()
+            )
+
+            val displayedAmt = countAnim.value.roundToInt().coerceAtMost(winAmount)
+            CsBigWinGoldText(
+                text = displayedAmt.toString(),
+                fontSize = 36.sp,
+                modifier = Modifier
+                    .align(Alignment.BottomCenter)
+                    .padding(bottom = imgH * 0.085f)
+            )
+        }
+    }
+}
 
 @Composable
 private fun CsGlassTopButton(
@@ -781,6 +1369,7 @@ private fun CsSlotReelGrid(
     spinTriggerId: Int,
     isSpinning: Boolean,
     winningLines: List<ChristmasWinLine>,
+    currentSpinWin: Int,
     modifier: Modifier = Modifier
 ) {
     val reelBgBrush = remember {
@@ -795,6 +1384,67 @@ private fun CsSlotReelGrid(
                 1.00f to Color(0xFF7B4411)
             )
         )
+    }
+
+    val hasWin = !isSpinning && winningLines.isNotEmpty()
+    val winningCells = remember(winningLines) {
+        winningLines.flatMap { it.winningCells }.toSet()
+    }
+
+    val lineDrawProgress = remember { Animatable(0f) }
+    val winSymbolScale = remember { Animatable(1f) }
+    val winAmountScale = remember { Animatable(0f) }
+
+    // Win line ko baar-baar draw karne ka loop
+    LaunchedEffect(hasWin, spinTriggerId, winningLines) {
+        if (hasWin) {
+            while (true) {
+                lineDrawProgress.snapTo(0f)
+                lineDrawProgress.animateTo(
+                    targetValue = 1f,
+                    animationSpec = tween(durationMillis = 720, easing = FastOutSlowInEasing)
+                )
+                delay(420L)
+            }
+        } else {
+            lineDrawProgress.snapTo(0f)
+        }
+    }
+
+    // Jeetne wale symbols ka continuous pop-up animation
+    LaunchedEffect(hasWin, spinTriggerId, winningCells) {
+        if (hasWin && winningCells.isNotEmpty()) {
+            winSymbolScale.snapTo(1f)
+            while (true) {
+                winSymbolScale.animateTo(
+                    targetValue = 1.20f,
+                    animationSpec = tween(durationMillis = 360, easing = FastOutSlowInEasing)
+                )
+                winSymbolScale.animateTo(
+                    targetValue = 1.03f,
+                    animationSpec = tween(durationMillis = 360, easing = FastOutSlowInEasing)
+                )
+            }
+        } else {
+            winSymbolScale.snapTo(1f)
+        }
+    }
+
+    // Slot roll ke upar dikhne wale win amount ka pop-in animation
+    LaunchedEffect(hasWin, currentSpinWin, spinTriggerId) {
+        if (hasWin && currentSpinWin > 0) {
+            winAmountScale.snapTo(0.35f)
+            winAmountScale.animateTo(
+                targetValue = 1.12f,
+                animationSpec = tween(durationMillis = 220, easing = FastOutSlowInEasing)
+            )
+            winAmountScale.animateTo(
+                targetValue = 1f,
+                animationSpec = tween(durationMillis = 150, easing = FastOutSlowInEasing)
+            )
+        } else {
+            winAmountScale.snapTo(0f)
+        }
     }
 
     Box(
@@ -842,7 +1492,72 @@ private fun CsSlotReelGrid(
                 )
         )
 
-        if (winningLines.isNotEmpty() && !isSpinning) {
+        // Win hone par pura machine roll aur non-winning symbols dim ho jayenge
+        if (hasWin) {
+            Box(
+                modifier = Modifier
+                    .fillMaxSize()
+                    .zIndex(4f)
+                    .background(Color.Black.copy(alpha = 0.60f))
+            )
+        }
+
+        // Sirf winning symbols original bright color mein aur pop-up karte hue
+        if (hasWin && winningCells.isNotEmpty()) {
+            Row(
+                modifier = Modifier
+                    .fillMaxSize()
+                    .zIndex(5f)
+            ) {
+                columns.forEachIndexed { colIndex, columnSymbols ->
+                    Column(
+                        modifier = Modifier
+                            .weight(1f)
+                            .fillMaxHeight()
+                            .padding(horizontal = 2.dp, vertical = 2.dp),
+                        verticalArrangement = Arrangement.SpaceEvenly,
+                        horizontalAlignment = Alignment.CenterHorizontally
+                    ) {
+                        columnSymbols.forEachIndexed { rowIndex, symbol ->
+                            val isWinningCell = (rowIndex to colIndex) in winningCells
+                            Box(
+                                modifier = Modifier
+                                    .fillMaxWidth()
+                                    .weight(1f)
+                                    .padding(horizontal = 5.dp, vertical = 4.dp),
+                                contentAlignment = Alignment.Center
+                            ) {
+                                if (isWinningCell) {
+                                    AsyncImage(
+                                        model = symbol.imageUrl,
+                                        contentDescription = symbol.id,
+                                        contentScale = ContentScale.Fit,
+                                        modifier = Modifier
+                                            .fillMaxSize()
+                                            .graphicsLayer {
+                                                scaleX = winSymbolScale.value
+                                                scaleY = winSymbolScale.value
+                                            }
+                                    )
+                                }
+                            }
+                        }
+                    }
+
+                    if (colIndex < columns.lastIndex) {
+                        Spacer(
+                            modifier = Modifier
+                                .fillMaxHeight()
+                                .width(1.6.dp)
+                        )
+                    }
+                }
+            }
+        }
+
+        // Baar-baar draw hone wali winning line
+        if (hasWin) {
+            val drawProgress = lineDrawProgress.value
             Canvas(
                 modifier = Modifier
                     .fillMaxSize()
@@ -860,19 +1575,44 @@ private fun CsSlotReelGrid(
                 }
 
                 winningLines.forEach { winLine ->
-                    if (winLine.points.size < 2) return@forEach
-                    val path = Path().apply {
-                        val first = cellCenter(winLine.points[0].first, winLine.points[0].second)
-                        moveTo(first.x, first.y)
-                        for (i in 1 until winLine.points.size) {
-                            val pt = cellCenter(winLine.points[i].first, winLine.points[i].second)
-                            lineTo(pt.x, pt.y)
+                    if (winLine.points.size < 2 || drawProgress <= 0.001f) return@forEach
+                    val offsets = winLine.points.map { (r, c) -> cellCenter(r, c) }
+                    val segLengths = FloatArray(offsets.lastIndex) { i ->
+                        hypot(
+                            offsets[i + 1].x - offsets[i].x,
+                            offsets[i + 1].y - offsets[i].y
+                        )
+                    }
+                    val totalLen = segLengths.sum()
+                    if (totalLen <= 0f) return@forEach
+
+                    val targetLen = totalLen * drawProgress.coerceIn(0f, 1f)
+                    var drawnLen = 0f
+                    var tipPoint = offsets.first()
+
+                    val partialPath = Path().apply {
+                        moveTo(offsets[0].x, offsets[0].y)
+                        for (i in segLengths.indices) {
+                            val segLen = segLengths[i]
+                            val nextPt = offsets[i + 1]
+                            if (drawnLen + segLen <= targetLen) {
+                                lineTo(nextPt.x, nextPt.y)
+                                drawnLen += segLen
+                                tipPoint = nextPt
+                            } else {
+                                val frac = if (segLen > 0f) (targetLen - drawnLen) / segLen else 0f
+                                val ix = offsets[i].x + (nextPt.x - offsets[i].x) * frac
+                                val iy = offsets[i].y + (nextPt.y - offsets[i].y) * frac
+                                lineTo(ix, iy)
+                                tipPoint = Offset(ix, iy)
+                                break
+                            }
                         }
                     }
 
                     drawPath(
-                        path = path,
-                        color = winLine.color.copy(alpha = 0.40f),
+                        path = partialPath,
+                        color = winLine.color.copy(alpha = 0.42f),
                         style = Stroke(
                             width = 8.dp.toPx(),
                             cap = StrokeCap.Round,
@@ -880,7 +1620,7 @@ private fun CsSlotReelGrid(
                         )
                     )
                     drawPath(
-                        path = path,
+                        path = partialPath,
                         color = winLine.color,
                         style = Stroke(
                             width = 3.8.dp.toPx(),
@@ -889,16 +1629,44 @@ private fun CsSlotReelGrid(
                         )
                     )
                     drawPath(
-                        path = path,
-                        color = Color.White.copy(alpha = 0.72f),
+                        path = partialPath,
+                        color = Color.White.copy(alpha = 0.78f),
                         style = Stroke(
                             width = 1.3.dp.toPx(),
                             cap = StrokeCap.Round,
                             join = StrokeJoin.Round
                         )
                     )
+
+                    if (drawProgress < 0.99f) {
+                        drawCircle(
+                            color = winLine.color.copy(alpha = 0.55f),
+                            radius = 6.dp.toPx(),
+                            center = tipPoint
+                        )
+                        drawCircle(
+                            color = Color.White,
+                            radius = 2.6.dp.toPx(),
+                            center = tipPoint
+                        )
+                    }
                 }
             }
+        }
+
+        // Slot roll ke upar current spin win amount (3D yellow-orange-purple text)
+        if (hasWin && currentSpinWin > 0) {
+            CsSlotWin3DText(
+                text = currentSpinWin.toString(),
+                fontSize = 44.sp,
+                modifier = Modifier
+                    .align(Alignment.Center)
+                    .zIndex(8f)
+                    .graphicsLayer {
+                        scaleX = winAmountScale.value
+                        scaleY = winAmountScale.value
+                    }
+            )
         }
     }
 }
@@ -1607,6 +2375,9 @@ fun ChristmasSlotDemo(
     var winningLines by remember { mutableStateOf<List<ChristmasWinLine>>(emptyList()) }
     var result by remember { mutableStateOf("Tap SPIN to play") }
     var lastWin by remember { mutableIntStateOf(0) }
+    var currentSpinWin by remember { mutableIntStateOf(0) }
+    var showBigWinOverlay by remember { mutableStateOf(false) }
+    var bigWinAmount by remember { mutableIntStateOf(0) }
     var isSpinning by remember { mutableStateOf(false) }
     var muted by remember { mutableStateOf(false) }
     var isLoading by remember { mutableStateOf(true) }
@@ -1644,9 +2415,10 @@ fun ChristmasSlotDemo(
 
     LaunchedEffect(Unit) {
         audioController.setMuted(muted)
-        audioController.startLoopingBgmAndPrepareClick(
+        audioController.startLoopingBgmAndPrepareSfx(
             bgmUrl = CHRISTMAS_BGM_URL,
-            clickUrl = CHRISTMAS_CLICK_SOUND_URL
+            clickUrl = CHRISTMAS_CLICK_SOUND_URL,
+            bigWinUrl = CHRISTMAS_BIG_WIN_SOUND_URL
         )
     }
 
@@ -1670,13 +2442,15 @@ fun ChristmasSlotDemo(
     fun findWinningLines(grid: List<List<ChristmasSlotSymbol>>, hadMiddleWin: Boolean): List<ChristmasWinLine> {
         val matched = mutableListOf<ChristmasWinLine>()
         ChristmasPaylinePaths.forEachIndexed { idx, (lineNum, coords) ->
-            val lineSymbols = coords.map { (r, c) -> grid[c][r].id }
-            val maxMatch = lineSymbols.groupingBy { it }.eachCount().values.maxOrNull() ?: 0
-            if (maxMatch >= 3) {
+            val counts = coords.groupingBy { (r, c) -> grid[c][r].id }.eachCount()
+            val bestEntry = counts.maxByOrNull { it.value }
+            if (bestEntry != null && bestEntry.value >= 3) {
+                val winCells = coords.filter { (r, c) -> grid[c][r].id == bestEntry.key }.toSet()
                 matched.add(
                     ChristmasWinLine(
                         lineNumber = lineNum,
                         points = coords,
+                        winningCells = winCells,
                         color = ChristmasWinLineColors[idx % ChristmasWinLineColors.size]
                     )
                 )
@@ -1684,10 +2458,18 @@ fun ChristmasSlotDemo(
         }
         if (matched.isEmpty() && hadMiddleWin) {
             val middleCoords = ChristmasPaylinePaths[0].second
+            val counts = middleCoords.groupingBy { (r, c) -> grid[c][r].id }.eachCount()
+            val bestEntry = counts.maxByOrNull { it.value }
+            val winCells = if (bestEntry != null) {
+                middleCoords.filter { (r, c) -> grid[c][r].id == bestEntry.key }.toSet()
+            } else {
+                middleCoords.toSet()
+            }
             matched.add(
                 ChristmasWinLine(
                     lineNumber = 1,
                     points = middleCoords,
+                    winningCells = winCells,
                     color = ChristmasWinLineColors[spinTriggerId % ChristmasWinLineColors.size]
                 )
             )
@@ -1696,7 +2478,7 @@ fun ChristmasSlotDemo(
     }
 
     fun spinSlots() {
-        if (isSpinning) return
+        if (isSpinning || showBigWinOverlay) return
         playClick()
         triggerButtonPop(spinPopScale)
         if (balance < bet) {
@@ -1706,6 +2488,7 @@ fun ChristmasSlotDemo(
         val currentBet = bet
         isSpinning = true
         winningLines = emptyList()
+        currentSpinWin = 0
         balance -= currentBet
         jackpotAmount += (currentBet / 10L).coerceAtLeast(15L)
 
@@ -1749,6 +2532,7 @@ fun ChristmasSlotDemo(
             if (win > 0) {
                 lastWin += win
             }
+            currentSpinWin = win
             balance += win
             winningLines = if (win > 0) detectedLines else emptyList()
             result = when {
@@ -1764,6 +2548,13 @@ fun ChristmasSlotDemo(
                     win = win
                 )
             ) + spinHistory).take(20)
+
+            if (win >= 5_000) {
+                bigWinAmount = win
+                showBigWinOverlay = true
+                scope.launch { audioController.playBigWinOnce(CHRISTMAS_BIG_WIN_SOUND_URL) }
+            }
+
             isSpinning = false
         }
     }
@@ -2088,6 +2879,7 @@ fun ChristmasSlotDemo(
                                         spinTriggerId = spinTriggerId,
                                         isSpinning = isSpinning,
                                         winningLines = winningLines,
+                                        currentSpinWin = currentSpinWin,
                                         modifier = Modifier
                                             .align(Alignment.TopCenter)
                                             .padding(
@@ -2198,23 +2990,13 @@ fun ChristmasSlotDemo(
                                         modifier = Modifier.fillMaxSize()
                                     )
                                     if (lastWin > 0) {
-                                        Text(
+                                        CsSlotWin3DText(
                                             text = "+${formatWalletBalance(lastWin)}",
-                                            color = Color(0xFFFFE57F),
-                                            fontSize = 12.sp,
-                                            fontWeight = FontWeight.Black,
-                                            maxLines = 1,
+                                            fontSize = 14.sp,
                                             modifier = Modifier
                                                 .align(Alignment.BottomCenter)
-                                                .padding(bottom = 2.dp)
-                                                .offset(y = (-10).dp),
-                                            style = TextStyle(
-                                                shadow = Shadow(
-                                                    color = Color.Black.copy(alpha = 0.9f),
-                                                    offset = Offset(0f, 1.5f),
-                                                    blurRadius = 3f
-                                                )
-                                            )
+                                                .padding(bottom = 1.dp)
+                                                .offset(y = (-8).dp)
                                         )
                                     }
                                 }
@@ -2255,6 +3037,16 @@ fun ChristmasSlotDemo(
                             .padding(start = 8.dp, top = 40.dp)
                             .zIndex(15f)
                     )
+
+                    if (showBigWinOverlay) {
+                        CsBigWinOverlay(
+                            winAmount = bigWinAmount,
+                            onDismiss = {
+                                showBigWinOverlay = false
+                                audioController.stopBigWin()
+                            }
+                        )
+                    }
 
                     if (rulesOpen) {
                         CsRulesPopup(onDismiss = { rulesOpen = false })
