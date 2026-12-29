@@ -2697,7 +2697,7 @@ fun ChristmasSlotDemo(
     val audioController = remember(context) { ChristmasAudioController(context.applicationContext) }
 
     // Existing coins & game logic same rakha hai
-    var balance by remember { mutableIntStateOf(10_000) }
+    var balance by remember { mutableIntStateOf(1_000_000) }
     var bet by remember { mutableIntStateOf(100) }
     var jackpotAmount by remember { mutableLongStateOf(3_013_763L) }
     var reelGrid by remember { mutableStateOf(initialChristmasGrid()) }
@@ -2823,8 +2823,8 @@ fun ChristmasSlotDemo(
             balance += win
             winningLines = if (win > 0) detectedLines else emptyList()
             result = when {
-                win >= 5_000 -> "🎉 BIG WIN! +$win"
-                win > 0 -> "✨ NICE WIN! +$win"
+                win >= 5_000 -> " BIG WIN! +$win"
+                win > 0 -> " NICE WIN! +$win"
                 else -> "Try again — good luck!"
             }
             spinHistory = (listOf(
