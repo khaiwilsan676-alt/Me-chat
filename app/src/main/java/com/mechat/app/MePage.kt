@@ -58,6 +58,8 @@ private const val ME_BASE_URL = "https://raw.githubusercontent.com/khaiwilsan676
 
 private const val WALLET_ICON_URL =
     "${ME_BASE_URL}public/IMG_20261206_220642.png"
+private const val DIAMOND_ICON_URL =
+    "${ME_BASE_URL}public/IMG_20270101_235025.png"
 private const val LEVEL_ICON_URL =
     "${ME_BASE_URL}public/IMG_20261223_210200.png"
 private const val MEDAL_ICON_URL =
@@ -68,6 +70,7 @@ private const val BAG_ICON_URL =
     "${ME_BASE_URL}public/IMG_20261223_210253.png"
 
 private val MePageBackground = Color(0xFF0A0812)
+
 @Composable
 fun MePage(
     userName: String = "Shubh",
@@ -78,6 +81,8 @@ fun MePage(
     followingCount: Int = 0,
     followersCount: Int = 0,
     visitorsCount: Int = 0,
+    coinsCount: Int = 0,
+    diamondsCount: Int = 0,
     onEditProfileClick: () -> Unit = {},
     onVipClick: () -> Unit = {},
     onCoinsClick: () -> Unit = {},
@@ -114,7 +119,7 @@ fun MePage(
                 .padding(horizontal = 14.dp)
                 .padding(bottom = 18.dp)
         ) {
-            Spacer(modifier = Modifier.height(16.dp))
+            Spacer(modifier = Modifier.height(36.dp))
 
             // Left-aligned User Avatar + Name / Gender / Flag + ID
             Row(
@@ -173,14 +178,14 @@ fun MePage(
 
             Spacer(modifier = Modifier.height(18.dp))
 
-            // Fans / Following / Visitors Row
+            // Followers / Following / Visitors Row
             Row(
                 modifier = Modifier
                     .fillMaxWidth()
                     .padding(vertical = 4.dp),
                 verticalAlignment = Alignment.CenterVertically
             ) {
-                StatCounterItem(count = followersCount, label = "Fans", modifier = Modifier.weight(1f))
+                StatCounterItem(count = followersCount, label = "Followers", modifier = Modifier.weight(1f))
                 StatVerticalDivider()
                 StatCounterItem(count = followingCount, label = "Following", modifier = Modifier.weight(1f))
                 StatVerticalDivider()
@@ -189,7 +194,58 @@ fun MePage(
 
             Spacer(modifier = Modifier.height(16.dp))
 
-            // Wallet / Level / Medal / Dress / Bag Menu Card
+            // Coins & Diamonds 2 Cards in 1 Row
+            Row(
+                modifier = Modifier.fillMaxWidth(),
+                horizontalArrangement = Arrangement.spacedBy(10.dp),
+                verticalAlignment = Alignment.CenterVertically
+            ) {
+                BalanceStatCard(
+                    title = "Coins",
+                    amount = coinsCount.toString(),
+                    iconUrl = WALLET_ICON_URL,
+                    backgroundBrush = Brush.linearGradient(
+                        colors = listOf(
+                            Color(0xFF39332D),
+                            Color(0xFF1F1C1E),
+                            Color(0xFF131117)
+                        )
+                    ),
+                    borderBrush = Brush.verticalGradient(
+                        colors = listOf(
+                            Color(0x38FFFFFF),
+                            Color(0x12FFFFFF)
+                        )
+                    ),
+                    onClick = onWalletClick,
+                    modifier = Modifier.weight(1f)
+                )
+
+                BalanceStatCard(
+                    title = "Diamonds",
+                    amount = diamondsCount.toString(),
+                    iconUrl = DIAMOND_ICON_URL,
+                    backgroundBrush = Brush.linearGradient(
+                        colors = listOf(
+                            Color(0xFF282B66),
+                            Color(0xFF181A41),
+                            Color(0xFF0E0E23)
+                        )
+                    ),
+                    borderBrush = Brush.verticalGradient(
+                        colors = listOf(
+                            Color(0x428E9BFF),
+                            Color(0x14535CA8)
+                        )
+                    ),
+                    onClick = onWalletClick,
+                    modifier = Modifier.weight(1f)
+                )
+            }
+
+            Spacer(modifier = Modifier.height(14.dp))
+
+            // Level / Medal / Dress / Bag Menu Card
             Column(
                 modifier = Modifier
                     .fillMaxWidth()
@@ -197,16 +253,6 @@ fun MePage(
                     .background(Color(0xFF171324))
                     .padding(vertical = 4.dp)
             ) {
-                MenuOptionRow(
-                    title = "Wallet",
-                    onClick = onWalletClick,
-                    leadingIcon = {
-                        MenuImageIcon(
-                            iconUrl = WALLET_ICON_URL,
-                            contentDescription = "Wallet"
-                        )
-                    }
-                )
                 MenuOptionRow(
                     title = "Level",
                     onClick = onLevelClick,
@@ -251,7 +297,7 @@ fun MePage(
 
             Spacer(modifier = Modifier.height(12.dp))
 
-            // Language / Customer service / Help & Feedback / Settings Card
+            // Language / Help & Feedback / Settings Card
             Column(
                 modifier = Modifier
                     .fillMaxWidth()
@@ -266,11 +312,6 @@ fun MePage(
                     leadingIcon = { LanguageOutlineIcon() }
                 )
                 MenuOptionRow(
-                    title = "Customer service",
-                    onClick = onCustomerServiceClick,
-                    leadingIcon = { CustomerServiceOutlineIcon() }
-                )
-                MenuOptionRow(
                     title = "Help & Feedback",
                     onClick = onHelpFeedbackClick,
                     leadingIcon = { HelpFeedbackOutlineIcon() }
@@ -281,6 +322,65 @@ fun MePage(
                     leadingIcon = { SettingsOutlineIcon() }
                 )
             }
+        }
+    }
+}
+
+@Composable
+private fun BalanceStatCard(
+    title: String,
+    amount: String,
+    iconUrl: String,
+    backgroundBrush: Brush,
+    borderBrush: Brush,
+    onClick: () -> Unit,
+    modifier: Modifier = Modifier
+) {
+    val context = LocalContext.current
+    val shape = RoundedCornerShape(18.dp)
+    val iconRequest = remember(iconUrl) {
+        ImageRequest.Builder(context)
+            .data(iconUrl)
+            .crossfade(false)
+            .build()
+    }
+
+    Row(
+        modifier = modifier
+            .height(76.dp)
+            .clip(shape)
+            .background(backgroundBrush, shape)
+            .border(1.dp, borderBrush, shape)
+            .clickable(onClick = onClick)
+            .padding(horizontal = 14.dp, vertical = 12.dp),
+        verticalAlignment = Alignment.CenterVertically,
+        horizontalArrangement = Arrangement.spacedBy(12.dp)
+    ) {
+        AsyncImage(
+            model = iconRequest,
+            contentDescription = title,
+            contentScale = ContentScale.Fit,
+            modifier = Modifier.size(38.dp)
+        )
+
+        Column(
+            verticalArrangement = Arrangement.Center
+        ) {
+            Text(
+                text = title,
+                fontSize = 14.sp,
+                fontWeight = FontWeight.Medium,
+                color = Color(0xFFB8B4C2),
+                maxLines = 1
+            )
+            Spacer(modifier = Modifier.height(3.dp))
+            Text(
+                text = amount,
+                fontSize = 18.sp,
+                fontWeight = FontWeight.Bold,
+                color = Color.White,
+                maxLines = 1
+            )
         }
     }
 }
@@ -674,69 +774,11 @@ private fun LanguageOutlineIcon() {
 }
 
 @Composable
-private fun CustomerServiceOutlineIcon() {
-    Canvas(modifier = Modifier.size(22.dp)) {
-        val w = size.width
-        val h = size.height
-        val color = Color(0xFF222222)
-        val stroke = Stroke(
-            width = 1.6.dp.toPx(),
-            cap = StrokeCap.Round,
-            join = StrokeJoin.Round
-        )
-
-        // Main headset arch continuing smoothly into bottom mic curve
-        drawArc(
-            color = color,
-            startAngle = 165f,
-            sweepAngle = 285f,
-            useCenter = false,
-            topLeft = Offset(w * 0.16f, h * 0.16f),
-            size = Size(w * 0.68f, h * 0.68f),
-            style = stroke
-        )
-
-        // Left earcup
-        val leftEar = Path().apply {
-            moveTo(w * 0.16f, h * 0.44f)
-            cubicTo(
-                w * 0.06f, h * 0.45f,
-                w * 0.06f, h * 0.61f,
-                w * 0.17f, h * 0.62f
-            )
-        }
-        drawPath(path = leftEar, color = color, style = stroke)
-
-        // Right earcup
-        val rightEar = Path().apply {
-            moveTo(w * 0.84f, h * 0.44f)
-            cubicTo(
-                w * 0.94f, h * 0.45f,
-                w * 0.94f, h * 0.61f,
-                w * 0.83f, h * 0.62f
-            )
-        }
-        drawPath(path = rightEar, color = color, style = stroke)
-
-        // Cute smile in center
-        drawArc(
-            color = color,
-            startAngle = 15f,
-            sweepAngle = 150f,
-            useCenter = false,
-            topLeft = Offset(w * 0.39f, h * 0.46f),
-            size = Size(w * 0.22f, h * 0.18f),
-            style = stroke
-        )
-    }
-}
-
-@Composable
 private fun HelpFeedbackOutlineIcon() {
     Canvas(modifier = Modifier.size(22.dp)) {
         val w = size.width
         val h = size.height
-        val color = Color(0xFF222222)
+        val color = Color.White
         val stroke = Stroke(
             width = 1.6.dp.toPx(),
             cap = StrokeCap.Round,
@@ -790,7 +832,7 @@ private fun SettingsOutlineIcon() {
     Canvas(modifier = Modifier.size(22.dp)) {
         val w = size.width
         val h = size.height
-        val color = Color(0xFF222222)
+        val color = Color.White
         val hexStroke = Stroke(
             width = 1.65.dp.toPx(),
             cap = StrokeCap.Round,
