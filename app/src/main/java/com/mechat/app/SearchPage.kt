@@ -23,6 +23,7 @@ import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
 import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.graphics.Brush
 import androidx.compose.ui.graphics.SolidColor
 import androidx.compose.ui.layout.ContentScale
 import androidx.compose.ui.platform.LocalContext
@@ -178,7 +179,13 @@ fun SearchPage(onBack: () -> Unit = {}) {
         if (token == requestId) performSearch(current, token)
     }
 
-    Column(Modifier.fillMaxSize().background(Color.White)) {
+    Column(
+        Modifier.fillMaxSize().background(
+            Brush.verticalGradient(
+                colors = listOf(Color(0xFF2B1A60), Color(0xFF1A113C), Color(0xFF0E0B1C), Color(0xFF0A0812), Color(0xFF090810))
+            )
+        )
+    ) {
         Row(
             Modifier.fillMaxWidth().statusBarsPadding().padding(start = 16.dp, end = 16.dp, top = 12.dp, bottom = 8.dp),
             verticalAlignment = Alignment.CenterVertically,
@@ -187,21 +194,21 @@ fun SearchPage(onBack: () -> Unit = {}) {
             BasicTextField(
                 value = query,
                 onValueChange = { query = it.filter(Char::isDigit) },
-                modifier = Modifier.weight(1f).height(40.dp).clip(CircleShape).background(Color(0xFFF3F4F6)),
+                modifier = Modifier.weight(1f).height(40.dp).clip(CircleShape).background(Color(0xFF211A32)),
                 singleLine = true,
                 keyboardOptions = KeyboardOptions(keyboardType = KeyboardType.Number),
-                textStyle = androidx.compose.ui.text.TextStyle(fontSize = 14.sp, color = Color(0xFF1F2937)),
-                cursorBrush = SolidColor(Color(0xFF2563EB)),
+                textStyle = androidx.compose.ui.text.TextStyle(fontSize = 14.sp, color = Color(0xFFF5F2FF)),
+                cursorBrush = SolidColor(Color(0xFFE9A8FF)),
                 decorationBox = { inner ->
                     Row(Modifier.fillMaxSize().padding(horizontal = 12.dp), verticalAlignment = Alignment.CenterVertically) {
-                        Icon(Icons.Default.Search, contentDescription = "Search", tint = Color(0xFF9CA3AF), modifier = Modifier.size(20.dp))
+                        Icon(Icons.Default.Search, contentDescription = "Search", tint = Color(0xFF8F879F), modifier = Modifier.size(20.dp))
                         Spacer(Modifier.width(8.dp))
                         Box(Modifier.weight(1f), contentAlignment = Alignment.CenterStart) {
                             if (query.isEmpty()) Text("Search user or Room ID", fontSize = 14.sp, color = Color(0xFF9CA3AF))
                             inner()
                         }
                         if (query.isNotEmpty()) {
-                            Box(Modifier.size(18.dp).background(Color(0xFFD1D5DB), CircleShape).clickable {
+                            Box(Modifier.size(18.dp).background(Color(0xFF514663), CircleShape).clickable {
                                 if (results.isNotEmpty()) addToHistory(query)
                                 query = ""
                             }, contentAlignment = Alignment.Center) {
@@ -211,7 +218,7 @@ fun SearchPage(onBack: () -> Unit = {}) {
                     }
                 }
             )
-            Text("Cancel", Modifier.clickable { onBack() }.padding(vertical = 8.dp), fontSize = 14.sp, color = Color(0xFF4B5563))
+            Text("Cancel", Modifier.clickable { onBack() }.padding(vertical = 8.dp), fontSize = 14.sp, color = Color(0xFFD6CFE5))
         }
 
         if (query.isEmpty()) {
@@ -222,14 +229,14 @@ fun SearchPage(onBack: () -> Unit = {}) {
                     FlowRow(horizontalArrangement = Arrangement.spacedBy(8.dp), verticalArrangement = Arrangement.spacedBy(10.dp)) {
                         searchHistory.forEach { entry ->
                             Row(
-                                Modifier.border(1.dp, Color(0xFFF3F4F6), RoundedCornerShape(16.dp))
-                                    .background(Color.White, RoundedCornerShape(16.dp))
+                                Modifier.border(1.dp, Color(0xFF403650), RoundedCornerShape(16.dp))
+                                    .background(Color(0xFF171324), RoundedCornerShape(16.dp))
                                     .clickable { query = entry }.padding(horizontal = 12.dp, vertical = 6.dp),
                                 verticalAlignment = Alignment.CenterVertically
                             ) {
                                 Text(entry, fontSize = 14.sp, color = Color(0xFF4B5563))
                                 Spacer(Modifier.width(8.dp))
-                                Box(Modifier.size(16.dp).background(Color(0xFFE5E7EB), CircleShape).clickable { searchHistory.remove(entry) }, contentAlignment = Alignment.Center) {
+                                Box(Modifier.size(16.dp).background(Color(0xFF30283F), CircleShape).clickable { searchHistory.remove(entry) }, contentAlignment = Alignment.Center) {
                                     Icon(Icons.Default.Close, contentDescription = "Remove", tint = Color.White, modifier = Modifier.size(10.dp))
                                 }
                             }
@@ -245,15 +252,15 @@ fun SearchPage(onBack: () -> Unit = {}) {
                     Modifier.clickable(interactionSource = remember { MutableInteractionSource() }, indication = null) { tab = label }.padding(horizontal = 24.dp, vertical = 4.dp),
                     horizontalAlignment = Alignment.CenterHorizontally
                 ) {
-                    Text(label, fontSize = 15.sp, fontWeight = if (tab == label) FontWeight.SemiBold else FontWeight.Normal, color = if (tab == label) Color.Black else Color(0xFF6B7280))
+                    Text(label, fontSize = 15.sp, fontWeight = if (tab == label) FontWeight.SemiBold else FontWeight.Normal, color = if (tab == label) Color(0xFFF5F2FF) else Color(0xFF9D95AE))
                     Spacer(Modifier.height(4.dp))
-                    Box(Modifier.width(if (tab == label) 24.dp else 0.dp).height(2.dp).clip(RoundedCornerShape(2.dp)).background(if (tab == label) Color.Black else Color.Transparent))
+                    Box(Modifier.width(if (tab == label) 24.dp else 0.dp).height(2.dp).clip(RoundedCornerShape(2.dp)).background(if (tab == label) Color(0xFFE9A8FF) else Color.Transparent))
                 }
             }
         }
-        HorizontalDivider(color = Color(0xFFF3F4F6), thickness = 1.dp)
+        HorizontalDivider(color = Color(0xFF30283F), thickness = 1.dp)
 
-        Box(Modifier.fillMaxSize().background(Color.White).padding(horizontal = 16.dp)) {
+        Box(Modifier.fillMaxSize().background(Color.Transparent).padding(horizontal = 16.dp)) {
             when {
                 searching || !hasSearched || results.isEmpty() -> Unit
                 tab == "Room" -> LazyVerticalGrid(
@@ -270,7 +277,7 @@ fun SearchPage(onBack: () -> Unit = {}) {
                                 modifier = Modifier.fillMaxWidth().aspectRatio(1f).clip(RoundedCornerShape(10.dp)).background(Color(0xFFE5E7EB)),
                                 contentScale = ContentScale.Crop
                             )
-                            Text(user.name, Modifier.padding(top = 4.dp), fontSize = 14.sp, color = Color(0xFF202124), maxLines = 1, overflow = TextOverflow.Ellipsis)
+                            Text(user.name, Modifier.padding(top = 4.dp), fontSize = 14.sp, color = Color(0xFFF5F2FF), maxLines = 1, overflow = TextOverflow.Ellipsis)
                         }
                     }
                 }
@@ -285,10 +292,10 @@ fun SearchPage(onBack: () -> Unit = {}) {
                             )
                             Spacer(Modifier.width(12.dp))
                             Column(Modifier.weight(1f)) {
-                                Text(user.name, fontSize = 15.sp, fontWeight = FontWeight.SemiBold, color = Color(0xFF111827), maxLines = 1, overflow = TextOverflow.Ellipsis)
+                                Text(user.name, fontSize = 15.sp, fontWeight = FontWeight.SemiBold, color = Color(0xFFF5F2FF), maxLines = 1, overflow = TextOverflow.Ellipsis)
                                 Spacer(Modifier.height(3.dp))
                                 Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(5.dp)) {
-                                    if (user.gender.isNotBlank()) Text(user.gender, fontSize = 11.sp, color = Color(0xFF6B7280))
+                                    if (user.gender.isNotBlank()) Text(user.gender, fontSize = 11.sp, color = Color(0xFFAAA2B9))
                                     if (user.country.isNotBlank()) Text(user.country, fontSize = 11.sp, color = Color(0xFF6B7280))
                                     Text("ID ${user.accountId}", fontSize = 11.sp, color = Color(0xFF9CA3AF))
                                 }
