@@ -67,7 +67,7 @@ private const val DRESS_ICON_URL =
 private const val BAG_ICON_URL =
     "${ME_BASE_URL}public/IMG_20261223_210253.png"
 
-private val MePageBackground = Color(0xFFF2F3F5)
+private val MePageBackground = Color(0xFF0A0812)
 @Composable
 fun MePage(
     userName: String = "Shubh",
@@ -139,7 +139,7 @@ fun MePage(
                             text = userName,
                             fontSize = 20.sp,
                             fontWeight = FontWeight.ExtraBold,
-                            color = Color(0xFF141414)
+                            color = Color(0xFFF7F4FF)
                         )
 
                         GenderBadge(isMale = isMale)
@@ -164,7 +164,7 @@ fun MePage(
                             text = "ID:$userId",
                             fontSize = 13.sp,
                             fontWeight = FontWeight.Medium,
-                            color = Color(0xFF444444)
+                            color = Color(0xFFC8C2D6)
                         )
                         CopySmallIcon()
                     }
@@ -194,7 +194,7 @@ fun MePage(
                 modifier = Modifier
                     .fillMaxWidth()
                     .clip(RoundedCornerShape(16.dp))
-                    .background(Color.White)
+                    .background(Color(0xFF171324))
                     .padding(vertical = 4.dp)
             ) {
                 MenuOptionRow(
@@ -490,14 +490,14 @@ private fun StatCounterItem(
             text = count.toString(),
             fontSize = 18.sp,
             fontWeight = FontWeight.Bold,
-            color = Color(0xFF181818)
+            color = Color(0xFFF7F4FF)
         )
         Spacer(modifier = Modifier.height(2.dp))
         Text(
             text = label,
             fontSize = 12.sp,
             fontWeight = FontWeight.Normal,
-            color = Color(0xFF6E6E6E)
+            color = Color(0xFFB9B3C8)
         )
     }
 }
@@ -508,7 +508,7 @@ private fun StatVerticalDivider() {
         modifier = Modifier
             .width(1.dp)
             .height(22.dp)
-            .background(Color(0xFFE0E0E0))
+            .background(Color(0xFF3B334C))
     )
 }
 
@@ -542,7 +542,7 @@ private fun MenuOptionRow(
                 text = title,
                 fontSize = 15.sp,
                 fontWeight = FontWeight.Medium,
-                color = Color(0xFF1F1F1F)
+                color = Color(0xFFF2EEFF)
             )
         }
 
@@ -555,12 +555,12 @@ private fun MenuOptionRow(
                     text = trailingText,
                     fontSize = 14.sp,
                     fontWeight = FontWeight.Normal,
-                    color = Color(0xFF9E9E9E)
+                    color = Color(0xFFA9A2B8)
                 )
             }
 
             ChevronRightIcon(
-                color = Color(0xFFB5B5B5),
+                color = Color(0xFF817A91),
                 size = 13.dp,
                 strokeWidth = 1.6.dp
             )
@@ -599,7 +599,7 @@ private fun LanguageOutlineIcon() {
     Canvas(modifier = Modifier.size(22.dp)) {
         val w = size.width
         val h = size.height
-        val color = Color(0xFF222222)
+        val color = Color(0xFFC9C2D8)
         val stroke = Stroke(
             width = 1.6.dp.toPx(),
             cap = StrokeCap.Round,
