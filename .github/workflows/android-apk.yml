@@ -6,7 +6,6 @@ on:
     branches: [main]
     paths:
       - 'app/**'
-      - 'public/1796543906574.png'
       - 'public/file_0000000079e08211b3bffee63daef70a.png'
       - '*.gradle.kts'
       - 'gradle.properties'
@@ -33,12 +32,22 @@ jobs:
         with:
           gradle-version: '8.13'
 
-      - name: Package offline splash and login images
+      - name: Package offline splash and login resources
         run: |
           set -euo pipefail
-          mkdir -p app/src/main/res/drawable-nodpi
+          mkdir -p app/src/main/res/drawable-nodpi app/src/main/res/drawable
           cp public/file_0000000079e08211b3bffee63daef70a.png app/src/main/res/drawable-nodpi/mechat_splash.png
-          cp public/1796543906574.png app/src/main/res/drawable-nodpi/mechat_login_background.png
+          cat > app/src/main/res/drawable/mechat_login_background.xml <<'EOF'
+          <?xml version="1.0" encoding="utf-8"?>
+          <shape xmlns:android="http://schemas.android.com/apk/res/android" android:shape="rectangle">
+              <gradient
+                  android:angle="270"
+                  android:startColor="#FFFFFF"
+                  android:centerColor="#F7F7FA"
+                  android:endColor="#FFFFFF"
+                  android:type="linear" />
+          </shape>
+          EOF
 
       - name: Prepare stable release signing key
         id: signing
