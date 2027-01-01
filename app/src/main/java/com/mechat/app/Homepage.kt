@@ -72,6 +72,8 @@ import kotlinx.coroutines.launch
 
 private const val BASE_ICON_URL = "https://raw.githubusercontent.com/khaiwilsan676-alt/Me-chat/main/"
 
+private const val CHECKIN_ICON_URL =
+    "${BASE_ICON_URL}public/IMG_20270101_232859.png"
 private const val BANNER_IMAGE_URL =
     "${BASE_ICON_URL}public/file_000000003f988211b4d722b81c32d3da.png"
 private const val RICH_CARD_IMAGE_URL =
@@ -263,9 +265,8 @@ private val sampleRooms = listOf(
     )
 )
 
-// Bottom bar: Flat dark edge-to-edge bottom bar (no float, no round)
-private val BottomBarBackgroundColor = Color(0xFF0D0B16)
-private val BottomBarTopBorderColor = Color(0xFF1F1B2E)
+// Bottom bar: Exact same color as page bottom (no float, no round, no top line)
+private val BottomBarBackgroundColor = Color(0xFF090810)
 private val BottomSelectedColor = Color(0xFFE9A8FF)
 private val BottomUnselectedColor = Color(0xFF635F73)
 private val BottomIconInactiveColor = Color(0xFF5D596C)
@@ -365,7 +366,7 @@ fun Homepage() {
                     }
                 }
 
-                // Fixed bottom edge-to-edge bar (no float, no round corners)
+                // Fixed bottom edge-to-edge bar (no float, no round corners, no top line)
                 CustomBottomNavBar(
                     selectedIndex = pagerState.currentPage,
                     onSelect = { index ->
@@ -390,14 +391,6 @@ private fun CustomBottomNavBar(
             .background(BottomBarBackgroundColor)
             .navigationBarsPadding()
     ) {
-        // Subtle top border line for clean edge-to-edge look
-        Box(
-            modifier = Modifier
-                .fillMaxWidth()
-                .height(0.8.dp)
-                .background(BottomBarTopBorderColor)
-        )
-
         Row(
             modifier = Modifier
                 .fillMaxWidth()
@@ -452,13 +445,14 @@ private fun BottomVectorNavItem(
                 indication = null,
                 onClick = onClick
             )
-            .padding(vertical = 4.dp),
+            .padding(vertical = 2.dp),
         horizontalAlignment = Alignment.CenterHorizontally,
         verticalArrangement = Arrangement.Center
     ) {
         Box(
             modifier = Modifier
-                .size(34.dp)
+                .offset(y = 2.dp)
+                .size(35.dp)
                 .graphicsLayer {
                     scaleX = scale.value
                     scaleY = scale.value
@@ -468,7 +462,7 @@ private fun BottomVectorNavItem(
             BottomNavCanvasIcon(
                 iconType = tab.iconType,
                 selected = selected,
-                modifier = Modifier.size(28.dp)
+                modifier = Modifier.size(33.dp)
             )
         }
 
@@ -507,24 +501,10 @@ private fun BottomNavCanvasIcon(
             SolidColor(BottomIconInactiveColor)
         }
 
-        val glowBrush: Brush? = if (selected) {
-            Brush.linearGradient(
-                colors = listOf(
-                    Color(0xFF4B8DFF).copy(alpha = 0.28f),
-                    Color(0xFFA955F7).copy(alpha = 0.28f),
-                    Color(0xFFFF5EC4).copy(alpha = 0.28f)
-                ),
-                start = Offset(w * 0.10f, h * 0.10f),
-                end = Offset(w * 0.90f, h * 0.90f)
-            )
-        } else {
-            null
-        }
-
         when (iconType) {
-            NavIconType.HOME -> drawHomeSparkleIcon(mainBrush, glowBrush)
-            NavIconType.MESSAGE -> drawMessageSparkleIcon(mainBrush, glowBrush)
-            NavIconType.ME -> drawMeSparkleIcon(mainBrush, glowBrush)
+            NavIconType.HOME -> drawHomeSparkleIcon(mainBrush)
+            NavIconType.MESSAGE -> drawMessageSparkleIcon(mainBrush)
+            NavIconType.ME -> drawMeSparkleIcon(mainBrush)
         }
     }
 }
@@ -547,19 +527,13 @@ private fun buildFourPointSparklePath(
 
 // 3rd image jaisa Home icon (rounded house + top-right sparkle + inner curved smile)
 private fun DrawScope.drawHomeSparkleIcon(
-    brush: Brush,
-    glowBrush: Brush?
+    brush: Brush
 ) {
     val w = size.width
     val h = size.height
     val strokeWidth = w * 0.105f
     val strokeStyle = Stroke(
         width = strokeWidth,
-        cap = StrokeCap.Round,
-        join = StrokeJoin.Round
-    )
-    val glowStyle = Stroke(
-        width = strokeWidth * 2.1f,
         cap = StrokeCap.Round,
         join = StrokeJoin.Round
     )
@@ -593,12 +567,6 @@ private fun DrawScope.drawHomeSparkleIcon(
         radius = w * 0.155f
     )
 
-    if (glowBrush != null) {
-        drawPath(path = housePath, brush = glowBrush, style = glowStyle)
-        drawPath(path = smilePath, brush = glowBrush, style = glowStyle)
-        drawPath(path = sparklePath, brush = glowBrush, style = glowStyle)
-    }
-
     drawPath(path = housePath, brush = brush, style = strokeStyle)
     drawPath(path = smilePath, brush = brush, style = strokeStyle)
     drawPath(path = sparklePath, brush = brush)
@@ -606,19 +574,13 @@ private fun DrawScope.drawHomeSparkleIcon(
 
 // 2nd image jaisa Message icon (chat bubble + bottom-right tail + top-right sparkle + 2 inner eyes)
 private fun DrawScope.drawMessageSparkleIcon(
-    brush: Brush,
-    glowBrush: Brush?
+    brush: Brush
 ) {
     val w = size.width
     val h = size.height
     val strokeWidth = w * 0.102f
     val strokeStyle = Stroke(
         width = strokeWidth,
-        cap = StrokeCap.Round,
-        join = StrokeJoin.Round
-    )
-    val glowStyle = Stroke(
-        width = strokeWidth * 2.1f,
         cap = StrokeCap.Round,
         join = StrokeJoin.Round
     )
@@ -662,11 +624,6 @@ private fun DrawScope.drawMessageSparkleIcon(
         radius = w * 0.155f
     )
 
-    if (glowBrush != null) {
-        drawPath(path = bubblePath, brush = glowBrush, style = glowStyle)
-        drawPath(path = sparklePath, brush = glowBrush, style = glowStyle)
-    }
-
     drawPath(path = bubblePath, brush = brush, style = strokeStyle)
     drawPath(path = sparklePath, brush = brush)
 
@@ -691,19 +648,13 @@ private fun DrawScope.drawMessageSparkleIcon(
 
 // 1st image jaisa Me icon (profile head + top-right sparkle + rounded shoulder base, NO red dot)
 private fun DrawScope.drawMeSparkleIcon(
-    brush: Brush,
-    glowBrush: Brush?
+    brush: Brush
 ) {
     val w = size.width
     val h = size.height
     val strokeWidth = w * 0.102f
     val strokeStyle = Stroke(
         width = strokeWidth,
-        cap = StrokeCap.Round,
-        join = StrokeJoin.Round
-    )
-    val glowStyle = Stroke(
-        width = strokeWidth * 2.1f,
         cap = StrokeCap.Round,
         join = StrokeJoin.Round
     )
@@ -753,12 +704,6 @@ private fun DrawScope.drawMeSparkleIcon(
         cy = h * 0.23f,
         radius = w * 0.145f
     )
-
-    if (glowBrush != null) {
-        drawPath(path = headPath, brush = glowBrush, style = glowStyle)
-        drawPath(path = shoulderPath, brush = glowBrush, style = glowStyle)
-        drawPath(path = sparklePath, brush = glowBrush, style = glowStyle)
-    }
 
     drawPath(path = headPath, brush = brush, style = strokeStyle)
     drawPath(path = shoulderPath, brush = brush, style = strokeStyle)
@@ -811,7 +756,7 @@ private fun HomeTopHeader(
             )
         }
 
-        // Right corner: Calendar Check-in + House + Search icons
+        // Right corner: Check-in Image + House + Search icons
         Row(
             modifier = Modifier.align(Alignment.CenterEnd),
             verticalAlignment = Alignment.CenterVertically,
@@ -855,7 +800,14 @@ private fun CalendarCheckInOutlineIconButton(
     modifier: Modifier = Modifier,
     size: Dp = 36.dp
 ) {
+    val context = LocalContext.current
     val interactionSource = remember { MutableInteractionSource() }
+    val checkInRequest = remember {
+        ImageRequest.Builder(context)
+            .data(CHECKIN_ICON_URL)
+            .crossfade(false)
+            .build()
+    }
 
     Box(
         modifier = modifier
@@ -867,62 +819,12 @@ private fun CalendarCheckInOutlineIconButton(
             ),
         contentAlignment = Alignment.Center
     ) {
-        Canvas(modifier = Modifier.size(24.dp)) {
-            val w = this.size.width
-            val h = this.size.height
-            val iconColor = Color.White
-            val stroke = w * 0.092f
-
-            // Calendar rounded outline box
-            drawRoundRect(
-                color = iconColor,
-                topLeft = Offset(w * 0.14f, h * 0.22f),
-                size = Size(w * 0.72f, h * 0.66f),
-                cornerRadius = CornerRadius(w * 0.16f, w * 0.16f),
-                style = Stroke(width = stroke)
-            )
-
-            // Top calendar binding rings
-            drawLine(
-                color = iconColor,
-                start = Offset(w * 0.33f, h * 0.12f),
-                end = Offset(w * 0.33f, h * 0.28f),
-                strokeWidth = stroke,
-                cap = StrokeCap.Round
-            )
-            drawLine(
-                color = iconColor,
-                start = Offset(w * 0.67f, h * 0.12f),
-                end = Offset(w * 0.67f, h * 0.28f),
-                strokeWidth = stroke,
-                cap = StrokeCap.Round
-            )
-
-            // Top horizontal header line
-            drawLine(
-                color = iconColor,
-                start = Offset(w * 0.16f, h * 0.42f),
-                end = Offset(w * 0.84f, h * 0.42f),
-                strokeWidth = stroke * 0.9f,
-                cap = StrokeCap.Round
-            )
-
-            // Check-in checkmark inside calendar
-            val checkPath = Path().apply {
-                moveTo(w * 0.35f, h * 0.64f)
-                lineTo(w * 0.46f, h * 0.74f)
-                lineTo(w * 0.66f, h * 0.54f)
-            }
-            drawPath(
-                path = checkPath,
-                color = iconColor,
-                style = Stroke(
-                    width = stroke,
-                    cap = StrokeCap.Round,
-                    join = StrokeJoin.Round
-                )
-            )
-        }
+        AsyncImage(
+            model = checkInRequest,
+            contentDescription = "Check-in",
+            contentScale = ContentScale.Fit,
+            modifier = Modifier.size(28.dp)
+        )
     }
 }
 
