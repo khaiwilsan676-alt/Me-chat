@@ -44,7 +44,7 @@ import androidx.compose.ui.unit.Dp
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 
-private val MessagePageBackground = Color(0xFFF2F3F5)
+private val MessagePageBackground = Color(0xFF0A0812)
 private data class OfficialConversation(
     val name: String,
     val preview: String,
@@ -90,7 +90,7 @@ fun MessagePage(
                         modifier = Modifier.align(Alignment.Center),
                         fontSize = 24.sp,
                         fontWeight = FontWeight.ExtraBold,
-                        color = Color(0xFF202124)
+                        color = Color(0xFFF5F2FF)
                     )
                     MessageSearchOutlineIconButton(
                         onClick = {
@@ -136,7 +136,7 @@ fun MessagePage(
                                 text = conversation.name,
                                 fontSize = 15.sp,
                                 fontWeight = FontWeight.SemiBold,
-                                color = Color(0xFF202124),
+                                color = Color(0xFFF5F2FF),
                                 maxLines = 1,
                                 overflow = TextOverflow.Ellipsis
                             )
@@ -144,7 +144,7 @@ fun MessagePage(
                             Text(
                                 text = conversation.preview,
                                 fontSize = 13.sp,
-                                color = Color(0xFF888888),
+                                color = Color(0xFFB8B2C8),
                                 maxLines = 1,
                                 overflow = TextOverflow.Ellipsis
                             )
@@ -154,7 +154,7 @@ fun MessagePage(
                     if (index != conversations.lastIndex) {
                         Divider(
                             modifier = Modifier.padding(start = 82.dp),
-                            color = Color(0xFFECECEF),
+                            color = Color(0xFF2B243B),
                             thickness = 0.7.dp
                         )
                     }
@@ -171,13 +171,13 @@ fun MessagePage(
                         imageVector = Icons.AutoMirrored.Filled.ArrowBack,
                         contentDescription = "Back",
                         modifier = Modifier.clickable { selectedConversation = null },
-                        tint = Color(0xFF202124)
+                        tint = Color(0xFFF5F2FF)
                     )
                     Text(
                         text = selectedConversation!!.name,
                         fontSize = 18.sp,
                         fontWeight = FontWeight.SemiBold,
-                        color = Color(0xFF202124)
+                        color = Color(0xFFF5F2FF)
                     )
                 }
             }
@@ -206,7 +206,7 @@ private fun MessageSearchOutlineIconButton(
         Canvas(modifier = Modifier.size(24.dp)) {
             val w = this.size.width
             val h = this.size.height
-            val iconColor = Color(0xFF1F1F1F)
+            val iconColor = Color(0xFFF5F2FF)
             val stroke = w * 0.095f
 
             drawCircle(
