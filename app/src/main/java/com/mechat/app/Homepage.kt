@@ -1,10 +1,7 @@
 package com.mechat.app
 
 import androidx.compose.animation.core.Animatable
-import androidx.compose.animation.core.FastOutSlowInEasing
 import androidx.compose.animation.core.Spring
-import androidx.compose.animation.core.animateDpAsState
-import androidx.compose.animation.core.animateFloatAsState
 import androidx.compose.animation.core.spring
 import androidx.compose.animation.core.tween
 import androidx.compose.foundation.Canvas
@@ -33,7 +30,6 @@ import androidx.compose.foundation.pager.HorizontalPager
 import androidx.compose.foundation.pager.rememberPagerState
 import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.shape.CircleShape
-import androidx.compose.foundation.shape.GenericShape
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.foundation.verticalScroll
 import androidx.compose.material3.Scaffold
@@ -49,26 +45,22 @@ import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
-import androidx.compose.ui.draw.drawWithContent
 import androidx.compose.ui.draw.shadow
 import androidx.compose.ui.geometry.CornerRadius
 import androidx.compose.ui.geometry.Offset
 import androidx.compose.ui.geometry.Rect
 import androidx.compose.ui.geometry.Size
-import androidx.compose.ui.graphics.BlendMode
 import androidx.compose.ui.graphics.Brush
 import androidx.compose.ui.graphics.Color
-import androidx.compose.ui.graphics.ColorFilter
-import androidx.compose.ui.graphics.ColorMatrix
-import androidx.compose.ui.graphics.CompositingStrategy
 import androidx.compose.ui.graphics.Path
+import androidx.compose.ui.graphics.SolidColor
 import androidx.compose.ui.graphics.StrokeCap
 import androidx.compose.ui.graphics.StrokeJoin
+import androidx.compose.ui.graphics.drawscope.DrawScope
 import androidx.compose.ui.graphics.drawscope.Stroke
 import androidx.compose.ui.graphics.graphicsLayer
 import androidx.compose.ui.layout.ContentScale
 import androidx.compose.ui.platform.LocalContext
-import androidx.compose.ui.platform.LocalDensity
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.Dp
@@ -80,8 +72,6 @@ import kotlinx.coroutines.launch
 
 private const val BASE_ICON_URL = "https://raw.githubusercontent.com/khaiwilsan676-alt/Me-chat/main/"
 
-private const val TOP_BG_IMAGE_URL =
-    "${BASE_ICON_URL}public/file_000000001b9492118d6c52bee33a99b1.png"
 private const val BANNER_IMAGE_URL =
     "${BASE_ICON_URL}public/file_000000003f988211b4d722b81c32d3da.png"
 private const val RICH_CARD_IMAGE_URL =
@@ -108,13 +98,15 @@ private val ROOM_CARD_AVATARS = listOf(
     "https://picsum.photos/seed/mechat_roomrank_3/120/120"
 )
 
-// Grey page background + top image ke bottom 5% fade mixing ke liye
-private val PageBackgroundColor = Color(0xFFF2F3F5)
-private val TopImageBottomMixBrush = Brush.verticalGradient(
+// Image jaisa Dark Purple-to-Black page theme (top image hata di gayi hai)
+private val PageBackgroundColor = Color(0xFF0A0812)
+private val PageDarkThemeBrush = Brush.verticalGradient(
     colorStops = arrayOf(
-        0.0f to Color.Transparent,
-        0.95f to Color.Transparent,
-        1.0f to PageBackgroundColor
+        0.0f to Color(0xFF2B1A60),
+        0.14f to Color(0xFF1A113C),
+        0.28f to Color(0xFF0E0B1C),
+        0.48f to Color(0xFF0A0812),
+        1.0f to Color(0xFF090810)
     )
 )
 
@@ -133,15 +125,21 @@ private val SelectedGoldPillText = Color(0xFF231D12)
 private val UnselectedDarkPillBg = Color(0xFF42392C)
 private val UnselectedDarkPillText = Color(0xFFD0CEC9)
 
+private enum class NavIconType {
+    HOME,
+    MESSAGE,
+    ME
+}
+
 private data class MainTab(
     val label: String,
-    val imageUrl: String
+    val iconType: NavIconType
 )
 
 private val tabs = listOf(
-    MainTab("Home", "${BASE_ICON_URL}public/IMG_20261223_210754.png"),
-    MainTab("Message", "${BASE_ICON_URL}public/IMG_20261223_210732.png"),
-    MainTab("Me", "${BASE_ICON_URL}public/IMG_20261223_210706.png")
+    MainTab("Home", NavIconType.HOME),
+    MainTab("Message", NavIconType.MESSAGE),
+    MainTab("Me", NavIconType.ME)
 )
 
 private data class HomeRoomItem(
@@ -265,31 +263,17 @@ private val sampleRooms = listOf(
     )
 )
 
-// Grayscale filter for unselected colorless icons
-private val ColorlessFilter = ColorFilter.colorMatrix(
-    ColorMatrix().apply { setToSaturation(0f) }
-)
-
-private val SelectedTabDarkerFilter = ColorFilter.colorMatrix(
-    ColorMatrix().apply { setToScale(0.85f, 0.85f, 0.85f, 1f) }
-)
-
-// Bottom bar: Yellow + White smooth mixing gradient
-private val BottomBarYellowWhiteBrush = Brush.verticalGradient(
-    colorStops = arrayOf(
-        0.0f to Color(0xFFFFDF6B),
-        0.52f to Color(0xFFFFF5CC),
-        1.0f to Color.White
-    )
-)
-private val BottomSelectedColor = Color(0xFF181613)
-private val BottomUnselectedColor = Color(0xFF555555)
+// Bottom bar: Flat dark edge-to-edge bottom bar (no float, no round)
+private val BottomBarBackgroundColor = Color(0xFF0D0B16)
+private val BottomBarTopBorderColor = Color(0xFF1F1B2E)
+private val BottomSelectedColor = Color(0xFFE9A8FF)
+private val BottomUnselectedColor = Color(0xFF635F73)
+private val BottomIconInactiveColor = Color(0xFF5D596C)
 
 @Composable
 fun Homepage() {
     val pagerState = rememberPagerState(initialPage = 0, pageCount = { tabs.size })
     val scope = rememberCoroutineScope()
-    val context = LocalContext.current
     var selectedHomeSubTab by remember { mutableIntStateOf(0) } // 0 = Explore, 1 = Me
     var showSearch by remember { mutableStateOf(false) }
     var showDemoGamingEvents by remember { mutableStateOf(false) }
@@ -298,20 +282,13 @@ fun Homepage() {
     var openedRoom by remember { mutableStateOf<HomeRoomItem?>(null) }
     var openedMeMenu by remember { mutableStateOf<String?>(null) }
 
-    val topBgRequest = remember {
-        ImageRequest.Builder(context)
-            .data(TOP_BG_IMAGE_URL)
-            .crossfade(false)
-            .build()
-    }
-
     Scaffold(
         containerColor = PageBackgroundColor
     ) { _ ->
         Box(
             modifier = Modifier
                 .fillMaxSize()
-                .background(PageBackgroundColor)
+                .background(PageDarkThemeBrush)
         ) {
             if (openedMeMenu == "Wallet") {
                 WalletPage(onBack = { openedMeMenu = null })
@@ -349,36 +326,6 @@ fun Homepage() {
             } else if (showSearch) {
                 SearchPage(onBack = { showSearch = false })
             } else {
-                // Top background image (full bright, dim nahi hogi + bottom 5% smooth fade)
-                // Saare top icons iske upar hi rahenge, kuch niche push nahi hoga
-                if (pagerState.currentPage == 0) {
-                    Box(
-                        modifier = Modifier
-                            .fillMaxWidth()
-                            .align(Alignment.TopCenter)
-                    ) {
-                        Spacer(
-                            modifier = Modifier
-                                .fillMaxWidth()
-                                .statusBarsPadding()
-                                .height(80.dp)
-                        )
-
-                        AsyncImage(
-                            model = topBgRequest,
-                            contentDescription = null,
-                            contentScale = ContentScale.Crop,
-                            modifier = Modifier.matchParentSize()
-                        )
-
-                        Box(
-                            modifier = Modifier
-                                .matchParentSize()
-                                .background(TopImageBottomMixBrush)
-                        )
-                    }
-                }
-
                 Column(modifier = Modifier.fillMaxSize()) {
                     if (pagerState.currentPage == 0) {
                         HomeTopHeader(
@@ -418,7 +365,7 @@ fun Homepage() {
                     }
                 }
 
-                // Floating curved-bump Yellow-White mixed pill bottom bar
+                // Fixed bottom edge-to-edge bar (no float, no round corners)
                 CustomBottomNavBar(
                     selectedIndex = pagerState.currentPage,
                     onSelect = { index ->
@@ -431,239 +378,71 @@ fun Homepage() {
     }
 }
 
-private fun buildFloatingBottomBarPath(
-    width: Float,
-    height: Float,
-    bumpHeight: Float,
-    bumpCenterX: Float,
-    bumpHalfWidth: Float
-): Path {
-    val pillHeight = (height - bumpHeight).coerceAtLeast(1f)
-    val radius = pillHeight / 2f
-    val minX = radius
-    val maxX = (width - radius).coerceAtLeast(minX)
-    val cx = bumpCenterX.coerceIn(minX, maxX)
-    val x0 = (cx - bumpHalfWidth).coerceAtLeast(minX)
-    val x1 = (cx + bumpHalfWidth).coerceAtMost(maxX)
-
-    return Path().apply {
-        moveTo(minX, bumpHeight)
-        lineTo(x0, bumpHeight)
-
-        // Smooth curved top bump rising above the selected tab
-        cubicTo(
-            x0 + (cx - x0) * 0.48f, bumpHeight,
-            cx - (cx - x0) * 0.44f, 0f,
-            cx, 0f
-        )
-        cubicTo(
-            cx + (x1 - cx) * 0.44f, 0f,
-            x1 - (x1 - cx) * 0.48f, bumpHeight,
-            x1, bumpHeight
-        )
-
-        lineTo(maxX, bumpHeight)
-
-        // Right capsule semicircle
-        arcTo(
-            rect = Rect(
-                left = width - pillHeight,
-                top = bumpHeight,
-                right = width,
-                bottom = height
-            ),
-            startAngleDegrees = -90f,
-            sweepAngleDegrees = 180f,
-            forceMoveTo = false
-        )
-
-        lineTo(minX, height)
-
-        // Left capsule semicircle
-        arcTo(
-            rect = Rect(
-                left = 0f,
-                top = bumpHeight,
-                right = pillHeight,
-                bottom = height
-            ),
-            startAngleDegrees = 90f,
-            sweepAngleDegrees = 180f,
-            forceMoveTo = false
-        )
-
-        close()
-    }
-}
-
 @Composable
 private fun CustomBottomNavBar(
     selectedIndex: Int,
     onSelect: (Int) -> Unit,
     modifier: Modifier = Modifier
 ) {
-    val density = LocalDensity.current
-    val bumpHeightDp = 16.dp
-    val pillHeightDp = 68.dp
-    val totalHeightDp = bumpHeightDp + pillHeightDp
-    val rowHorizontalPadDp = 12.dp
-
-    val animatedIndex by animateFloatAsState(
-        targetValue = selectedIndex.toFloat(),
-        animationSpec = spring(
-            dampingRatio = 0.75f,
-            stiffness = Spring.StiffnessMediumLow
-        ),
-        label = "bottomBarBumpIndex"
-    )
-
-    val bumpHeightPx = with(density) { bumpHeightDp.toPx() }
-    val rowPadPx = with(density) { rowHorizontalPadDp.toPx() }
-    val bumpHalfWidthPx = with(density) { 36.dp.toPx() }
-
-    val barShape = remember(animatedIndex, bumpHeightPx, rowPadPx, bumpHalfWidthPx) {
-        GenericShape { size, _ ->
-            val usableWidth = (size.width - rowPadPx * 2f).coerceAtLeast(1f)
-            val tabWidth = usableWidth / tabs.size.toFloat()
-            val bumpCenterX = rowPadPx + tabWidth * (animatedIndex + 0.5f)
-            addPath(
-                buildFloatingBottomBarPath(
-                    width = size.width,
-                    height = size.height,
-                    bumpHeight = bumpHeightPx,
-                    bumpCenterX = bumpCenterX,
-                    bumpHalfWidth = bumpHalfWidthPx
-                )
-            )
-        }
-    }
-
-    Box(
+    Column(
         modifier = modifier
             .fillMaxWidth()
+            .background(BottomBarBackgroundColor)
             .navigationBarsPadding()
-            .padding(horizontal = 16.dp, vertical = 10.dp),
-        contentAlignment = Alignment.BottomCenter
     ) {
+        // Subtle top border line for clean edge-to-edge look
         Box(
             modifier = Modifier
                 .fillMaxWidth()
-                .height(totalHeightDp)
+                .height(0.8.dp)
+                .background(BottomBarTopBorderColor)
+        )
+
+        Row(
+            modifier = Modifier
+                .fillMaxWidth()
+                .height(62.dp),
+            horizontalArrangement = Arrangement.SpaceEvenly,
+            verticalAlignment = Alignment.CenterVertically
         ) {
-            // Floating Yellow-White mixed pill with curved bump & soft drop shadow
-            Box(
-                modifier = Modifier
-                    .fillMaxSize()
-                    .shadow(
-                        elevation = 12.dp,
-                        shape = barShape,
-                        ambientColor = Color(0x2A000000),
-                        spotColor = Color(0x2A000000)
-                    )
-                    .background(BottomBarYellowWhiteBrush, barShape)
-            )
-
-            // Subtle outline around the pill + bump so it stays crisp
-            Canvas(modifier = Modifier.fillMaxSize()) {
-                val usableWidth = (size.width - rowPadPx * 2f).coerceAtLeast(1f)
-                val tabWidth = usableWidth / tabs.size.toFloat()
-                val bumpCenterX = rowPadPx + tabWidth * (animatedIndex + 0.5f)
-                val path = buildFloatingBottomBarPath(
-                    width = size.width,
-                    height = size.height,
-                    bumpHeight = bumpHeightPx,
-                    bumpCenterX = bumpCenterX,
-                    bumpHalfWidth = bumpHalfWidthPx
+            tabs.forEachIndexed { index, tab ->
+                BottomVectorNavItem(
+                    tab = tab,
+                    selected = selectedIndex == index,
+                    onClick = { onSelect(index) },
+                    modifier = Modifier.weight(1f)
                 )
-                drawPath(
-                    path = path,
-                    color = Color(0x16000000),
-                    style = Stroke(width = 1.dp.toPx())
-                )
-            }
-
-            // Tab items row aligned inside the pill area
-            Row(
-                modifier = Modifier
-                    .fillMaxWidth()
-                    .height(pillHeightDp)
-                    .align(Alignment.BottomCenter)
-                    .padding(horizontal = rowHorizontalPadDp),
-                horizontalArrangement = Arrangement.SpaceEvenly,
-                verticalAlignment = Alignment.CenterVertically
-            ) {
-                tabs.forEachIndexed { index, tab ->
-                    BottomImageNavItem(
-                        tab = tab,
-                        selected = selectedIndex == index,
-                        onClick = { onSelect(index) },
-                        modifier = Modifier.weight(1f)
-                    )
-                }
             }
         }
     }
 }
 
 @Composable
-private fun BottomImageNavItem(
+private fun BottomVectorNavItem(
     tab: MainTab,
     selected: Boolean,
     onClick: () -> Unit,
     modifier: Modifier = Modifier
 ) {
-    val context = LocalContext.current
     val interactionSource = remember { MutableInteractionSource() }
-
-    val scale = remember { Animatable(if (selected) 1.18f else 0.92f) }
-    val shineProgress = remember { Animatable(-1f) }
-    val iconLiftOffset by animateDpAsState(
-        targetValue = if (selected) (-10).dp else 0.dp,
-        animationSpec = spring(
-            dampingRatio = Spring.DampingRatioMediumBouncy,
-            stiffness = Spring.StiffnessMediumLow
-        ),
-        label = "iconLiftOffset"
-    )
+    val scale = remember { Animatable(if (selected) 1.06f else 0.96f) }
 
     LaunchedEffect(selected) {
         if (selected) {
-            // Choti se badi (zoom-up bounce on select)
-            scale.snapTo(0.75f)
-            launch {
-                scale.animateTo(
-                    targetValue = 1.18f,
-                    animationSpec = spring(
-                        dampingRatio = Spring.DampingRatioMediumBouncy,
-                        stiffness = Spring.StiffnessMediumLow
-                    )
-                )
-            }
-            // Shine sweep strictly clipped to icon pixels
-            shineProgress.snapTo(-0.5f)
-            launch {
-                shineProgress.animateTo(
-                    targetValue = 1.7f,
-                    animationSpec = tween(
-                        durationMillis = 580,
-                        easing = FastOutSlowInEasing
-                    )
-                )
-            }
-        } else {
-            shineProgress.snapTo(-1f)
+            scale.snapTo(0.84f)
             scale.animateTo(
-                targetValue = 0.92f,
-                animationSpec = tween(durationMillis = 160)
+                targetValue = 1.06f,
+                animationSpec = spring(
+                    dampingRatio = Spring.DampingRatioMediumBouncy,
+                    stiffness = Spring.StiffnessMediumLow
+                )
+            )
+        } else {
+            scale.animateTo(
+                targetValue = 0.96f,
+                animationSpec = tween(durationMillis = 150)
             )
         }
-    }
-
-    val imageRequest = remember(tab.imageUrl) {
-        ImageRequest.Builder(context)
-            .data(tab.imageUrl)
-            .crossfade(false)
-            .build()
     }
 
     Column(
@@ -679,45 +458,17 @@ private fun BottomImageNavItem(
     ) {
         Box(
             modifier = Modifier
-                .size(40.dp)
-                .offset(y = iconLiftOffset),
+                .size(34.dp)
+                .graphicsLayer {
+                    scaleX = scale.value
+                    scaleY = scale.value
+                },
             contentAlignment = Alignment.Center
         ) {
-            AsyncImage(
-                model = imageRequest,
-                contentDescription = tab.label,
-                contentScale = ContentScale.Fit,
-                colorFilter = if (selected) null else ColorlessFilter,
-                alpha = if (selected) 1f else 0.72f,
-                modifier = Modifier
-                    .size(34.dp)
-                    .graphicsLayer {
-                        scaleX = scale.value
-                        scaleY = scale.value
-                        // Offscreen layer keeps BlendMode.SrcAtop strictly inside icon pixels
-                        compositingStrategy = CompositingStrategy.Offscreen
-                    }
-                    .drawWithContent {
-                        drawContent()
-                        val p = shineProgress.value
-                        if (selected && p in -0.5f..1.65f) {
-                            val w = size.width
-                            val h = size.height
-                            val sweepX = w * p
-                            drawRect(
-                                brush = Brush.linearGradient(
-                                    colors = listOf(
-                                        Color.Transparent,
-                                        Color.White.copy(alpha = 0.85f),
-                                        Color.Transparent
-                                    ),
-                                    start = Offset(sweepX - w * 0.45f, 0f),
-                                    end = Offset(sweepX + w * 0.12f, h)
-                                ),
-                                blendMode = BlendMode.SrcAtop
-                            )
-                        }
-                    }
+            BottomNavCanvasIcon(
+                iconType = tab.iconType,
+                selected = selected,
+                modifier = Modifier.size(28.dp)
             )
         }
 
@@ -729,6 +480,289 @@ private fun BottomImageNavItem(
             maxLines = 1
         )
     }
+}
+
+@Composable
+private fun BottomNavCanvasIcon(
+    iconType: NavIconType,
+    selected: Boolean,
+    modifier: Modifier = Modifier
+) {
+    Canvas(modifier = modifier) {
+        val w = size.width
+        val h = size.height
+
+        // Inactive: pure grey | Active (on click): Blue -> Purple -> Pink gradient
+        val mainBrush: Brush = if (selected) {
+            Brush.linearGradient(
+                colors = listOf(
+                    Color(0xFF4B8DFF),
+                    Color(0xFFA955F7),
+                    Color(0xFFFF5EC4)
+                ),
+                start = Offset(w * 0.10f, h * 0.10f),
+                end = Offset(w * 0.90f, h * 0.90f)
+            )
+        } else {
+            SolidColor(BottomIconInactiveColor)
+        }
+
+        val glowBrush: Brush? = if (selected) {
+            Brush.linearGradient(
+                colors = listOf(
+                    Color(0xFF4B8DFF).copy(alpha = 0.28f),
+                    Color(0xFFA955F7).copy(alpha = 0.28f),
+                    Color(0xFFFF5EC4).copy(alpha = 0.28f)
+                ),
+                start = Offset(w * 0.10f, h * 0.10f),
+                end = Offset(w * 0.90f, h * 0.90f)
+            )
+        } else {
+            null
+        }
+
+        when (iconType) {
+            NavIconType.HOME -> drawHomeSparkleIcon(mainBrush, glowBrush)
+            NavIconType.MESSAGE -> drawMessageSparkleIcon(mainBrush, glowBrush)
+            NavIconType.ME -> drawMeSparkleIcon(mainBrush, glowBrush)
+        }
+    }
+}
+
+private fun buildFourPointSparklePath(
+    cx: Float,
+    cy: Float,
+    radius: Float
+): Path {
+    val ctrl = radius * 0.12f
+    return Path().apply {
+        moveTo(cx, cy - radius)
+        quadraticTo(cx + ctrl, cy - ctrl, cx + radius, cy)
+        quadraticTo(cx + ctrl, cy + ctrl, cx, cy + radius)
+        quadraticTo(cx - ctrl, cy + ctrl, cx - radius, cy)
+        quadraticTo(cx - ctrl, cy - ctrl, cx, cy - radius)
+        close()
+    }
+}
+
+// 3rd image jaisa Home icon (rounded house + top-right sparkle + inner curved smile)
+private fun DrawScope.drawHomeSparkleIcon(
+    brush: Brush,
+    glowBrush: Brush?
+) {
+    val w = size.width
+    val h = size.height
+    val strokeWidth = w * 0.105f
+    val strokeStyle = Stroke(
+        width = strokeWidth,
+        cap = StrokeCap.Round,
+        join = StrokeJoin.Round
+    )
+    val glowStyle = Stroke(
+        width = strokeWidth * 2.1f,
+        cap = StrokeCap.Round,
+        join = StrokeJoin.Round
+    )
+
+    val housePath = Path().apply {
+        // Start just right of top peak, trace left -> down -> bottom -> up right wall
+        moveTo(w * 0.52f, h * 0.17f)
+        quadraticTo(w * 0.47f, h * 0.13f, w * 0.41f, h * 0.17f)
+        lineTo(w * 0.21f, h * 0.33f)
+        quadraticTo(w * 0.15f, h * 0.38f, w * 0.15f, h * 0.46f)
+        lineTo(w * 0.15f, h * 0.72f)
+        quadraticTo(w * 0.15f, h * 0.87f, w * 0.30f, h * 0.87f)
+        lineTo(w * 0.67f, h * 0.87f)
+        quadraticTo(w * 0.82f, h * 0.87f, w * 0.82f, h * 0.72f)
+        lineTo(w * 0.82f, h * 0.47f)
+    }
+
+    val smilePath = Path().apply {
+        moveTo(w * 0.36f, h * 0.66f)
+        cubicTo(
+            w * 0.47f, h * 0.68f,
+            w * 0.55f, h * 0.63f,
+            w * 0.58f, h * 0.54f
+        )
+        lineTo(w * 0.61f, h * 0.55f)
+    }
+
+    val sparklePath = buildFourPointSparklePath(
+        cx = w * 0.74f,
+        cy = h * 0.26f,
+        radius = w * 0.155f
+    )
+
+    if (glowBrush != null) {
+        drawPath(path = housePath, brush = glowBrush, style = glowStyle)
+        drawPath(path = smilePath, brush = glowBrush, style = glowStyle)
+        drawPath(path = sparklePath, brush = glowBrush, style = glowStyle)
+    }
+
+    drawPath(path = housePath, brush = brush, style = strokeStyle)
+    drawPath(path = smilePath, brush = brush, style = strokeStyle)
+    drawPath(path = sparklePath, brush = brush)
+}
+
+// 2nd image jaisa Message icon (chat bubble + bottom-right tail + top-right sparkle + 2 inner eyes)
+private fun DrawScope.drawMessageSparkleIcon(
+    brush: Brush,
+    glowBrush: Brush?
+) {
+    val w = size.width
+    val h = size.height
+    val strokeWidth = w * 0.102f
+    val strokeStyle = Stroke(
+        width = strokeWidth,
+        cap = StrokeCap.Round,
+        join = StrokeJoin.Round
+    )
+    val glowStyle = Stroke(
+        width = strokeWidth * 2.1f,
+        cap = StrokeCap.Round,
+        join = StrokeJoin.Round
+    )
+
+    val cx = w * 0.47f
+    val cy = h * 0.51f
+    val r = w * 0.34f
+    val oval = Rect(cx - r, cy - r, cx + r, cy + r)
+
+    val bubblePath = Path().apply {
+        // Right side below sparkle down to tail start (42 deg)
+        arcTo(
+            rect = oval,
+            startAngleDegrees = 2f,
+            sweepAngleDegrees = 40f,
+            forceMoveTo = true
+        )
+        // Smooth rounded speech bubble tail at bottom-right
+        cubicTo(
+            w * 0.69f, h * 0.77f,
+            w * 0.79f, h * 0.81f,
+            w * 0.76f, h * 0.85f
+        )
+        cubicTo(
+            w * 0.73f, h * 0.89f,
+            w * 0.64f, h * 0.86f,
+            w * 0.586f, h * 0.830f
+        )
+        // Bottom -> Left -> Top arc stopping before top-right sparkle
+        arcTo(
+            rect = oval,
+            startAngleDegrees = 70f,
+            sweepAngleDegrees = 212f,
+            forceMoveTo = false
+        )
+    }
+
+    val sparklePath = buildFourPointSparklePath(
+        cx = w * 0.73f,
+        cy = h * 0.27f,
+        radius = w * 0.155f
+    )
+
+    if (glowBrush != null) {
+        drawPath(path = bubblePath, brush = glowBrush, style = glowStyle)
+        drawPath(path = sparklePath, brush = glowBrush, style = glowStyle)
+    }
+
+    drawPath(path = bubblePath, brush = brush, style = strokeStyle)
+    drawPath(path = sparklePath, brush = brush)
+
+    // Two small vertical inner chat eyes (||)
+    val eyeWidth = w * 0.095f
+    val eyeHeight = h * 0.175f
+    val eyeRadius = CornerRadius(w * 0.025f, w * 0.025f)
+
+    drawRoundRect(
+        brush = brush,
+        topLeft = Offset(w * 0.30f, h * 0.47f),
+        size = Size(eyeWidth, eyeHeight),
+        cornerRadius = eyeRadius
+    )
+    drawRoundRect(
+        brush = brush,
+        topLeft = Offset(w * 0.44f, h * 0.45f),
+        size = Size(eyeWidth, eyeHeight),
+        cornerRadius = eyeRadius
+    )
+}
+
+// 1st image jaisa Me icon (profile head + top-right sparkle + rounded shoulder base, NO red dot)
+private fun DrawScope.drawMeSparkleIcon(
+    brush: Brush,
+    glowBrush: Brush?
+) {
+    val w = size.width
+    val h = size.height
+    val strokeWidth = w * 0.102f
+    val strokeStyle = Stroke(
+        width = strokeWidth,
+        cap = StrokeCap.Round,
+        join = StrokeJoin.Round
+    )
+    val glowStyle = Stroke(
+        width = strokeWidth * 2.1f,
+        cap = StrokeCap.Round,
+        join = StrokeJoin.Round
+    )
+
+    val cx = w * 0.48f
+    val cy = h * 0.39f
+    val r = w * 0.22f
+    val headRect = Rect(cx - r, cy - r, cx + r, cy + r)
+
+    val headPath = Path().apply {
+        arcTo(
+            rect = headRect,
+            startAngleDegrees = 14f,
+            sweepAngleDegrees = 258f,
+            forceMoveTo = true
+        )
+    }
+
+    val shoulderPath = Path().apply {
+        moveTo(w * 0.48f, h * 0.62f)
+        cubicTo(
+            w * 0.66f, h * 0.62f,
+            w * 0.76f, h * 0.67f,
+            w * 0.76f, h * 0.76f
+        )
+        cubicTo(
+            w * 0.76f, h * 0.84f,
+            w * 0.70f, h * 0.88f,
+            w * 0.62f, h * 0.88f
+        )
+        lineTo(w * 0.34f, h * 0.88f)
+        cubicTo(
+            w * 0.26f, h * 0.88f,
+            w * 0.20f, h * 0.84f,
+            w * 0.20f, h * 0.76f
+        )
+        cubicTo(
+            w * 0.20f, h * 0.67f,
+            w * 0.30f, h * 0.62f,
+            w * 0.48f, h * 0.62f
+        )
+        close()
+    }
+
+    val sparklePath = buildFourPointSparklePath(
+        cx = w * 0.72f,
+        cy = h * 0.23f,
+        radius = w * 0.145f
+    )
+
+    if (glowBrush != null) {
+        drawPath(path = headPath, brush = glowBrush, style = glowStyle)
+        drawPath(path = shoulderPath, brush = glowBrush, style = glowStyle)
+        drawPath(path = sparklePath, brush = glowBrush, style = glowStyle)
+    }
+
+    drawPath(path = headPath, brush = brush, style = strokeStyle)
+    drawPath(path = shoulderPath, brush = brush, style = strokeStyle)
+    drawPath(path = sparklePath, brush = brush)
 }
 
 @Composable
@@ -759,7 +793,7 @@ private fun HomeTopHeader(
                 text = "Me",
                 fontSize = if (selectedSubTab == 1) 20.sp else 17.sp,
                 fontWeight = if (selectedSubTab == 1) FontWeight.ExtraBold else FontWeight.Medium,
-                color = if (selectedSubTab == 1) Color(0xFF181613) else Color(0xFF837D73),
+                color = if (selectedSubTab == 1) Color.White else Color(0xFF9E99AD),
                 modifier = Modifier.clickable(
                     interactionSource = meInteraction,
                     indication = null
@@ -769,7 +803,7 @@ private fun HomeTopHeader(
                 text = "Explore",
                 fontSize = if (selectedSubTab == 0) 20.sp else 17.sp,
                 fontWeight = if (selectedSubTab == 0) FontWeight.ExtraBold else FontWeight.Medium,
-                color = if (selectedSubTab == 0) Color(0xFF181613) else Color(0xFF837D73),
+                color = if (selectedSubTab == 0) Color.White else Color(0xFF9E99AD),
                 modifier = Modifier.clickable(
                     interactionSource = exploreInteraction,
                     indication = null
@@ -810,7 +844,7 @@ private fun SimpleTopHeader(title: String) {
             text = title,
             fontSize = 20.sp,
             fontWeight = FontWeight.Bold,
-            color = Color(0xFF2B2620)
+            color = Color.White
         )
     }
 }
@@ -836,7 +870,7 @@ private fun CalendarCheckInOutlineIconButton(
         Canvas(modifier = Modifier.size(24.dp)) {
             val w = this.size.width
             val h = this.size.height
-            val iconColor = Color(0xFF1F1F1F)
+            val iconColor = Color.White
             val stroke = w * 0.092f
 
             // Calendar rounded outline box
@@ -913,7 +947,7 @@ private fun SearchOutlineIconButton(
         Canvas(modifier = Modifier.size(24.dp)) {
             val w = this.size.width
             val h = this.size.height
-            val iconColor = Color(0xFF1F1F1F)
+            val iconColor = Color.White
             val stroke = w * 0.095f
 
             drawCircle(
@@ -954,7 +988,7 @@ private fun HousePlusOutlineIconButton(
         Canvas(modifier = Modifier.size(26.dp)) {
             val w = this.size.width
             val h = this.size.height
-            val iconColor = Color(0xFF1F1F1F)
+            val iconColor = Color.White
             val stroke = w * 0.092f
 
             // Roof chevron with rounded peak & rounded caps
@@ -1083,11 +1117,11 @@ private fun HomeContent(
             onRoomClick = onRoomClick
         )
 
-        // Extra bottom space so last room card scrolls cleanly above floating bottom bar
+        // Extra bottom space so last room card scrolls cleanly above fixed bottom bar
         Spacer(
             modifier = Modifier
                 .navigationBarsPadding()
-                .height(104.dp)
+                .height(74.dp)
         )
     }
 }
