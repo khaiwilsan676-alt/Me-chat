@@ -57,7 +57,7 @@ import coil.request.ImageRequest
 private const val ME_BASE_URL = "https://raw.githubusercontent.com/khaiwilsan676-alt/Me-chat/main/"
 
 private const val WALLET_ICON_URL =
-    "${ME_BASE_URL}public/IMG_20261223_205923.png"
+    "${ME_BASE_URL}public/IMG_20261206_220642.png"
 private const val LEVEL_ICON_URL =
     "${ME_BASE_URL}public/IMG_20261223_210200.png"
 private const val MEDAL_ICON_URL =
