@@ -256,7 +256,7 @@ fun MePage(
                 modifier = Modifier
                     .fillMaxWidth()
                     .clip(RoundedCornerShape(16.dp))
-                    .background(Color.White)
+                    .background(Color(0xFF171324))
                     .padding(vertical = 4.dp)
             ) {
                 MenuOptionRow(
